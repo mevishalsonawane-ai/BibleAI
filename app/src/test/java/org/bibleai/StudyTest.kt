@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudyTest {
+    @Test fun blankSearchDoesNotProduceAQuery() {
+        assertNull(scriptureSearchTerm(""))
+        assertNull(scriptureSearchTerm(" \t\n "))
+        assertEquals("दया", scriptureSearchTerm("  दया  "))
+        assertEquals("love", scriptureSearchTerm(" love "))
+    }
+
     @Test fun comparesCombinedVerseLabels() {
         assertTrue(overlaps("5-7", "7-8"))
         assertTrue(overlaps("4", "3-5"))
