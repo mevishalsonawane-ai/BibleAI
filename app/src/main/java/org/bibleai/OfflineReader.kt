@@ -64,7 +64,12 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     var highlights by remember(ed.id) {
         mutableStateOf(prefs.getStringSet("highlights-${ed.id}", emptySet()).orEmpty().toSet())
     }
+    var recent by remember(ed.id) {
+        mutableStateOf(prefs.getString("recent-${ed.id}", "").orEmpty().lines().filter { it.isNotBlank() })
+    }
     fun go(key: String) {
+        recent = (listOf(key) + recent).distinct().take(6)
+        prefs.edit().putString("recent-${ed.id}", recent.joinToString("\n")).apply()
         book = key.substringBefore(" ")
         chapter = key.substringAfter(" ").substringBefore(":").toInt()
         label = key.substringAfter(":")
@@ -80,9 +85,9 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             state.scrollToItem((rows.indexOf(selected) - 1).coerceAtLeast(0))
         }
     }
-    Text("${ed.language} · ${ed.title} · ${ed.canon}", style = MaterialTheme.typography.labelMedium)
+    TextButton(onClick = { panel = "Edition" }) { Text("${ed.language} · ${ed.title} · ${ed.canon} ▾", style = MaterialTheme.typography.labelLarge) }
     Row {
-        TextButton(onClick = { panel = "Navigate" }) { Text("${ed.books.getValue(book).first} $chapter:${selected?.verse ?: label} ▾", fontFamily = contentFont(ed.languageTag)) }
+        FilledTonalButton(onClick = { panel = "Navigate" }) { Text("${ed.books.getValue(book).first} $chapter:${selected?.verse ?: label} ▾", fontFamily = contentFont(ed.languageTag)) }
         TextButton(onClick = { panel = "Search" }) { Text("Search") }
         TextButton(onClick = { panel = "Tools" }) { Text("Tools") }
     }
@@ -103,11 +108,13 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             } }
         }
     }
-    if (panel.isNotEmpty()) AlertDialog(onDismissRequest = { panel = "" }, title = { Text(panel) },
+    if (panel == "Navigate") {
+        PassagePicker(store, ed, editions.first(), book, chapter, selected?.verse ?: label, recent, { panel = "" }, ::go)
+    } else if (panel.isNotEmpty()) AlertDialog(onDismissRequest = { panel = "" }, title = { Text(panel) },
         confirmButton = { TextButton(onClick = { panel = "" }) { Text("Done") } },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             when (panel) {
-                "Navigate" -> {
+                "Edition" -> {
                     val names = editions.map { "${it.language} · ${it.canon}" }
                     Choice("Edition", names, names[editions.indexOf(ed)]) { index ->
                         val chosen = editions[index]
@@ -117,19 +124,6 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                         }
                     }
                     if (ed.language != "English") Text("Catholic edition unavailable in this language.")
-                    val codes = ed.books.keys.toList()
-                    val english = editions.first().books
-                    var filter by remember { mutableStateOf("") }
-                    OutlinedTextField(filter, { filter = it }, label = { Text("Find book") }, singleLine = true)
-                    val found = codes.filter { ed.books.getValue(it).first.contains(filter,true) ||
-                        english[it]?.first?.contains(filter,true) == true || it.contains(filter,true) }
-                    Choice("Book", found.map { ed.books.getValue(it).first }, ed.books.getValue(book).first) {
-                        go("${found[it]} 1:1"); panel = "Navigate"
-                    }
-                    Choice("Chapter", (1..chapterCount).map { it.toString() }, chapter.toString()) {
-                        chapter = it + 1; label = "1"
-                    }
-                    Choice("Verse", rows.map { it.verse }, selected?.verse ?: label) { go(rows[it].key) }
                 }
                 "Search" -> {
                     OutlinedTextField(query, { query = it }, label = { Text("Verse text in this edition") })
