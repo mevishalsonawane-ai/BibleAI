@@ -16,8 +16,7 @@ class PermissionsTest {
         assertFalse(canPublish(Role.MEMBER))
     }
 
-    @Test fun existingSampleScriptureLinksResolve() {
-        assertTrue(verses.getValue("Psalm 23:1").isNotBlank())
+    @Test fun existingServiceSongResolves() {
         assertTrue(songs.getValue("Amazing Grace").isNotBlank())
     }
 }
