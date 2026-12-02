@@ -77,7 +77,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     }
     val result = scriptureResult(ed.id, book, chapter) { store.chapter(ed, book, chapter) }
     val rows = result?.getOrNull().orEmpty()
-    val selected = rows.find { it.verse == label } ?: rows.firstOrNull()
+    val selected = rows.find { it.verse == label } ?: rows.find { overlaps(it.verse,label) } ?: rows.firstOrNull()
     val state = rememberLazyListState()
     LaunchedEffect(ed.id, selected?.key) {
         if (selected != null) {
@@ -97,7 +97,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         else -> LazyColumn(state = state, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(rows, key = { it.key }) { row ->
                 Surface(shape = MaterialTheme.shapes.medium,
-                    color = if (row == selected) MaterialTheme.colorScheme.primaryContainer else if (row.key in highlights) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface) {
+                    color = if (row == selected || overlaps(row.verse,label)) MaterialTheme.colorScheme.primaryContainer else if (row.key in highlights) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface) {
                     Text("${row.verse}   ${row.text}", Modifier.fillMaxWidth().clickable { label = row.verse; panel = "Verse actions" }.padding(12.dp),
                         fontFamily = contentFont(ed.languageTag), fontSize = font.sp, lineHeight = (font * 1.55f).sp)
                 }
@@ -145,6 +145,13 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 }
                 "Tools", "Verse actions" -> {
                     if (selected != null) {
+                        val related = companionsFor(selected)
+                        if(related.isNotEmpty()) {
+                            Text("Related readings",style=MaterialTheme.typography.labelLarge)
+                            related.forEach { ref -> TextButton(onClick={go(ref)}) {
+                                Text(ed.books[ref.substringBefore(" ")]?.first.orEmpty()+" "+ref.substringAfter(" "))
+                            } }
+                        }
                         val key = selected.key
                         var added by remember(key, ed.id) { mutableStateOf(false) }
                         TextButton(enabled = !added, onClick = {
@@ -158,6 +165,8 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                             highlights = if (key in highlights) highlights - key else highlights + key
                             prefs.edit().putStringSet("highlights-${ed.id}", highlights).apply()
                         }) { Text(if (key in highlights) "Remove highlight" else "Highlight verse") }
+                        TextButton(onClick = { panel = "Listen" }) { Text("Listen to passage") }
+                        TextButton(onClick = { panel = "Practice verse" }) { Text("Practice from memory") }
                         TextButton(onClick = { panel = "Verse note" }) { Text("Personal note") }
                         TextButton(onClick = { panel = "Parallel reading" }) { Text("Compare editions") }
                         TextButton(onClick = {
@@ -169,11 +178,29 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                     Choice("Text size", (16..32 step 2).map { it.toString() }, font.toString()) {
                         font = 16 + it * 2; prefs.edit().putInt("reader-size", font).apply()
                     }
+                    TextButton(onClick = { panel = "My notes" }) { Text("My notes in this edition") }
                     TextButton(onClick = { panel = "Edition credits" }) { Text("Edition credits") }
                     Text("Bookmarks in this edition")
                     bookmarks.sorted().forEach { key -> TextButton(onClick = { go(key) }) { Text(key) } }
                 }
                     }
+                "Listen" -> if (selected!=null) ListenToPassage(ed,rows,selected)
+                "Practice verse" -> if (selected != null) {
+                    var revealed by rememberSaveable(ed.id, selected.key) { mutableStateOf(false) }
+                    Text("${ed.books.getValue(book).first} $chapter:${selected.verse}")
+                    if (revealed) Text(selected.text, fontFamily=contentFont(ed.languageTag))
+                    else Text("Say the verse from memory, then check the wording.")
+                    Button(onClick={ revealed = !revealed }) { Text(if(revealed) "Practice again" else "Reveal verse") }
+                }
+                "My notes" -> {
+                    val prefix = "note-${ed.id}-"
+                    val notes = prefs.all.filter { (key,value) -> key.startsWith(prefix) && value is String && value.isNotBlank() }
+                    if(notes.isEmpty()) Text("Tap a verse and choose Personal note to add a note.")
+                    notes.toSortedMap().forEach { (key,value) ->
+                        val ref = key.removePrefix(prefix)
+                        TextButton(onClick={go(ref); panel="Verse note"}) { Text(ref+" · "+value.toString().take(80)) }
+                    }
+                }
                 "Verse note" -> if (selected != null) {
                     val key = "note-${ed.id}-${selected.key}"
                     var note by rememberSaveable(key) { mutableStateOf(prefs.getString(key, "") ?: "") }
@@ -209,10 +236,11 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
 
 fun overlaps(first: String, second: String): Boolean {
     fun bounds(label: String): IntRange {
-        val start = label.substringBefore('-').toInt()
-        return start..label.substringAfter('-', label).toInt()
+        val start = label.substringBefore('-').toIntOrNull() ?: return IntRange.EMPTY
+        val end = label.substringAfter('-', label).toIntOrNull() ?: return IntRange.EMPTY
+        return start..end
     }
     val a = bounds(first)
     val b = bounds(second)
-    return a.first <= b.last && b.first <= a.last
+    return !a.isEmpty() && !b.isEmpty() && a.first <= b.last && b.first <= a.last
 }

@@ -21,4 +21,10 @@ CI uploads the debug APK after mandatory checks and before the separate emulator
 
 ## Development handover
 
-The package test reads the final APK, opens all nine edition databases, and compares every stored reference, verse and publisher notice to the locked inputs. The Android unit suite covers local publication visibility, role policy, song matching, study terms, combined verse labels and reminder scheduling. Device-level installation, upgrades, notification delivery and accessibility require separate verification. Additional licensed songs, reviewed transliteration ingestion and benchmarked optional model inference remain open.
+The package test reads the final APK, opens all nine edition databases, and compares every stored reference, verse and publisher notice to the locked inputs. The Android unit suite covers reader navigation, song matching, bilingual lyric slides, plan structure, service activities, study terms and reminder scheduling. Device-level installation, upgrades, notification delivery and accessibility require physical verification.
+
+## Offline companion tools
+
+More → Reading plans tracks completion for three plans. The reader offers verse recall, reading aloud with an installed offline voice, edition-specific notes, parallel reading, and curated related readings for selected references. Church Service supports chapter-local verse ranges and named copies of drafts for reuse. Republishing archives the previous published order. Songs accepts personal entries in eight languages, with optional line-aligned Roman lyrics and on-device Roman suggestions on Android 10 or newer. Present lyrics displays two original lines per slide and keeps matching Roman lines together.
+
+Remaining work includes licensed expansion of the bundled worship catalogue, verification of additional Catholic editions, human pronunciation review and physical device benchmarks before choosing an optional local generative model. Study currently retrieves cited local passages.

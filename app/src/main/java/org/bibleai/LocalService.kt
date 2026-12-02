@@ -2,6 +2,8 @@ package org.bibleai
 
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -42,14 +44,14 @@ fun appendReading(prefs: SharedPreferences, edition: Edition, verse: Passage) {
     prefs.edit().putString("service-draft", encode(items + reading)).apply()
 }
 
-fun addSongToDraft(prefs: SharedPreferences, title: String) {
-    if (title !in songs) return
+fun addSongToDraft(prefs: SharedPreferences, song: WorshipSong) {
+    val title = song.title
     val items = loadItems(prefs, "service-draft") ?: startingService
     prefs.edit().putString("service-draft", encode(items + ServiceItem(title, target = "Lyrics", key = title))).apply()
 }
 
 @Composable
-fun LocalService(prefs: SharedPreferences, store: ScriptureStore, edition: Edition?, english: Edition?, open: (ServiceItem) -> Unit) {
+fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, store: ScriptureStore, edition: Edition?, english: Edition?, open: (ServiceItem) -> Unit) {
     var draft by remember { mutableStateOf(loadItems(prefs, "service-draft") ?: startingService) }
     var published by remember { mutableStateOf(loadItems(prefs, "service-published")) }
     var title by rememberSaveable { mutableStateOf("") }
@@ -61,6 +63,7 @@ fun LocalService(prefs: SharedPreferences, store: ScriptureStore, edition: Editi
         editing = -1; title = ""; person = ""
     }
     var sheet by rememberSaveable { mutableStateOf("") }
+    var rangeStart by rememberSaveable { mutableStateOf("") }
     var outline by rememberSaveable { mutableStateOf("") }
     fun edit(index: Int, value: String = "") {
         editing = index
@@ -80,6 +83,10 @@ fun LocalService(prefs: SharedPreferences, store: ScriptureStore, edition: Editi
         Button(onClick = { sheet = "activities" }) { Text("Add activity") }
         OutlinedButton(onClick = { sheet = "outlines" }) { Text("Use outline") }
     }
+    val templatesKey = "service-templates"
+    var templates by remember { mutableStateOf(prefs.getStringSet(templatesKey,emptySet()).orEmpty().toSortedSet().toSet()) }
+    var templateName by rememberSaveable { mutableStateOf("") }
+    TextButton(onClick={ sheet="templates" }) { Text("Saved services") }
     val order = published.orEmpty()
     if (order.isNotEmpty()) {
         var following by rememberSaveable { mutableStateOf(false) }
@@ -133,10 +140,43 @@ fun LocalService(prefs: SharedPreferences, store: ScriptureStore, edition: Editi
         }
     }
     Button(enabled = draft != published && draft.isNotEmpty(), onClick = {
-        prefs.edit().putString("service-published", encode(draft)).putInt("service-step", 0).apply()
+        val change = prefs.edit()
+        published?.let { previous ->
+            val base = "Published " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date())
+            val name = generateSequence(base) { it + " (copy)" }.first { it !in templates }
+            templates = templates + name
+            change.putString("service-template-$name",encode(previous)).putStringSet(templatesKey,templates)
+        }
+        change.putString("service-published", encode(draft)).putInt("service-step", 0).apply()
         published = draft.toList()
     }) { Text("Publish on this device") }
     when (sheet) {
+        "templates" -> AlertDialog(onDismissRequest={sheet=""}, title={Text("Saved services")},
+            text={ Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (templates.isEmpty()) Text("Save a copy of a service to reuse its activities and assignments.")
+                templates.sorted().forEach { name -> TextButton(onClick={templateName=name; sheet="use-template"}) { Text(name) } }
+            } }, confirmButton={Button(enabled=draft.isNotEmpty(),onClick={templateName="";sheet="save-template"}){Text("Save current draft")}},
+            dismissButton={TextButton(onClick={sheet=""}){Text("Close")}})
+        "save-template" -> AlertDialog(onDismissRequest={sheet="templates"},title={Text("Name this service")},
+            text={OutlinedTextField(templateName,{templateName=it.take(80)},singleLine=true,label={Text("Service name")},isError=templateName.trim() in templates)},
+            confirmButton={Button(enabled=templateName.isNotBlank() && templateName.trim() !in templates,onClick={
+                val name=templateName.trim()
+                val next=templates+name
+                prefs.edit().putString("service-template-$name",encode(draft)).putStringSet(templatesKey,next).apply()
+                templates=next;sheet="templates"
+            }){Text("Save copy")}},dismissButton={TextButton(onClick={sheet="templates"}){Text("Cancel")}})
+        "use-template" -> AlertDialog(onDismissRequest={sheet="templates"},title={Text(templateName)},
+            text={Column {
+                Text("Append these activities, or start a new draft from this copy.")
+                TextButton(onClick={sheet="replace-draft"}) { Text("Start a new draft") }
+            }},
+            confirmButton={Button(onClick={save(draft+loadItems(prefs,"service-template-$templateName").orEmpty());sheet=""}){Text("Append activities")}},
+            dismissButton={TextButton(onClick={sheet="templates"}){Text("Back")}})
+        "replace-draft" -> AlertDialog(onDismissRequest={sheet="templates"},title={Text("Start from $templateName?")},
+            text={Text("This replaces the current draft. Your published service and saved copies stay available.")},
+            confirmButton={Button(onClick={
+                loadItems(prefs,"service-template-$templateName")?.let(::save); sheet=""
+            }){Text("Use saved copy")}},dismissButton={TextButton(onClick={sheet="templates"}){Text("Cancel")}})
         "activities" -> OptionSheet("Add to the service", linkedMapOf("Link content" to
             (listOf("Choose a song") + if (edition != null) listOf("Choose a Bible passage") else emptyList())) +
             serviceActivities + mapOf("Other" to listOf("Custom activity")), { sheet = "" }) { choice ->
@@ -147,13 +187,32 @@ fun LocalService(prefs: SharedPreferences, store: ScriptureStore, edition: Editi
                 else -> { save(draft + ServiceItem(choice)); sheet = "" }
             }
         }
-        "songs" -> OptionSheet("Choose a song", songs.values.groupBy { it.languageTag }.mapValues {
+        "songs" -> OptionSheet("Choose a song", catalog.values.groupBy { it.languageTag }.mapValues {
             it.value.map { song -> song.title }
         }, { sheet = "" }) { song -> save(draft + ServiceItem(song, target = "Lyrics", key = song)); sheet = "" }
         "passage" -> if (edition != null && english != null) PassagePicker(store, edition, english, "GEN", 1, "1", emptyList(), { sheet = "" }) { key ->
-            val name = edition.books.getValue(key.substringBefore(" ")).first
-            save(draft + ServiceItem("$name ${key.substringAfter(" ")}", target = "Scripture", key = key, edition = edition.id))
-            sheet = ""
+            rangeStart = key
+            sheet = "reading-end"
+        }
+        "reading-end" -> if(edition!=null) {
+            val book=rangeStart.substringBefore(" ")
+            val chapter=rangeStart.substringAfter(" ").substringBefore(":").toInt()
+            val start=rangeStart.substringAfter(":")
+            val result=scriptureResult(edition.id,book,chapter){store.chapter(edition,book,chapter)}
+            val choices=result?.getOrNull().orEmpty().dropWhile { it.verse!=start }
+            fun addReading(end:String) {
+                val range=if(end==start) start else start.substringBefore("-")+"-"+end.substringAfterLast("-")
+                val ref="$book $chapter:$range"
+                save(draft+ServiceItem("${edition.books.getValue(book).first} $chapter:$range",target="Scripture",key=ref,edition=edition.id))
+                sheet=""
+            }
+            AlertDialog(onDismissRequest={sheet=""},title={Text("End of reading")},text={
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("First verse · ${edition.books.getValue(book).first} $chapter:$start")
+                    if(result?.isFailure==true) Text("Could not open this chapter.")
+                    choices.drop(1).forEach { row -> TextButton(onClick={addReading(row.verse)}){Text("Through ${row.verse} · ${row.text.take(48)}")} }
+                }
+            },confirmButton={Button(onClick={addReading(start)}){Text("Use single verse")}},dismissButton={TextButton(onClick={sheet="passage"}){Text("Back")}})
         }
         "outlines" -> OptionSheet("Service outlines", mapOf("" to serviceOutlines.keys.toList()), { sheet = "" }) {
             outline = it; sheet = "preview"

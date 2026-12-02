@@ -61,6 +61,29 @@ class ImportTests(unittest.TestCase):
                 finally:
                     db.close()
 
+    def test_reading_plan_and_related_references_in_each_edition(self):
+        import re
+        source = ROOT / "app/src/main/java/org/bibleai"
+        chapters = re.findall(r'"([1-3A-Z][A-Z]{2}) (\d+)"', (source / "ReadingPlans.kt").read_text())
+        refs = [(book, int(chapter), 1) for book, chapter in chapters]
+        refs.extend(("MRK", chapter, 1) for chapter in range(1, 17))
+        refs.extend((book, int(chapter), int(verse)) for book, chapter, verse in
+                    re.findall(r'"([1-3A-Z][A-Z]{2}) (\d+):(\d+)"', (source / "RelatedReadings.kt").read_text()))
+        self.assertGreater(len(set(refs)), 40)
+        assets = ROOT / "app/build/generated/scriptureAssets/scripture"
+        for edition in json.loads((assets / "catalog.json").read_text()):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "scripture.db"
+                path.write_bytes(gzip.decompress((assets / (edition["id"] + ".pack")).read_bytes()))
+                db = sqlite3.connect(path)
+                try:
+                    for book, chapter, verse in refs:
+                        labels = db.execute("select label from verse where book=? and chapter=?", (book, chapter))
+                        self.assertTrue(any(int(label.split("-")[0]) <= verse <= int(label.split("-")[-1])
+                                            for (label,) in labels), (edition["id"], book, chapter, verse))
+                finally:
+                    db.close()
+
     def test_apk_contains_readable_edition_packs_and_notices(self):
         path = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
         with zipfile.ZipFile(path) as apk:

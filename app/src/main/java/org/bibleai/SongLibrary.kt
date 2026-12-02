@@ -10,6 +10,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 
 @Composable
 fun SongLibrary(
+    catalog: Map<String,WorshipSong>,
+    addSong: () -> Unit,
     languages: List<Edition>,
     defaultLanguage: String,
     query: String,
@@ -29,7 +31,8 @@ fun SongLibrary(
         FilterChip(!onlyFavorites, { onlyFavorites = false }, label = { Text("Library") })
         FilterChip(onlyFavorites, { onlyFavorites = true }, label = { Text("Favorites") })
     }
-    val results = songs.values.filter { !onlyFavorites || it.title in favorites }.filter { (filter == "all" || it.languageTag == filter) && it.matches(query) }
+    OutlinedButton(onClick=addSong,enabled=languages.isNotEmpty()){Text("Add your song")}
+    val results = catalog.values.filter { !onlyFavorites || it.title in favorites }.filter { (filter == "all" || it.languageTag == filter) && it.matches(query) }
     if (results.isEmpty()) Text(if (onlyFavorites) "No favorite songs match this selection." else "No songs found.")
     results.forEach { song ->
         ElevatedCard(onClick = { openSong(song.title) }, modifier = Modifier.fillMaxWidth()) {
