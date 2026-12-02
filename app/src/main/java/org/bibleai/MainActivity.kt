@@ -1,5 +1,6 @@
 package org.bibleai
 import android.os.Bundle
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,7 +29,9 @@ enum class Role { ADMIN, CONTRIBUTOR, MEMBER }
 fun canAddMember(role:Role)=role==Role.ADMIN
 fun canPublish(role:Role)=role!=Role.MEMBER
 @Composable fun BibleApp(){
- var page by remember { mutableStateOf("Home") }; var previous by remember { mutableStateOf("Home") }; var query by remember { mutableStateOf("") }; var selected by remember { mutableStateOf("") }; var dark by rememberSaveable { mutableStateOf(false) }; var lyricMode by rememberSaveable { mutableStateOf("Both") }; var published by remember { mutableStateOf(false) }; var role by remember { mutableStateOf(Role.ADMIN) }; var member by remember { mutableStateOf("") }; val members=remember { mutableStateListOf<String>() }; var person by remember { mutableStateOf("") }; var activity by remember { mutableStateOf("") }; val items=remember { mutableStateListOf<Pair<String,String>>() }; val daily=verses.entries.elementAt(Math.floorMod(LocalDate.now().toEpochDay(),verses.size.toLong()).toInt())
+ val prefs=LocalContext.current.getSharedPreferences("bible_preferences",0)
+ var page by rememberSaveable { mutableStateOf("Home") }; var previous by remember { mutableStateOf("Home") }; var query by remember { mutableStateOf("") }; var selected by remember { mutableStateOf("") }; var dark by rememberSaveable { mutableStateOf(prefs.getBoolean("dark",false)) }; var lyricMode by rememberSaveable { mutableStateOf(prefs.getString("lyrics","Both") ?: "Both") }; var published by remember { mutableStateOf(false) }; var role by remember { mutableStateOf(Role.ADMIN) }; var member by remember { mutableStateOf("") }; val members=remember { mutableStateListOf<String>() }; var person by remember { mutableStateOf("") }; var activity by remember { mutableStateOf("") }; val items=remember { mutableStateListOf<Pair<String,String>>() }; val daily=verses.entries.elementAt(Math.floorMod(LocalDate.now().toEpochDay(),verses.size.toLong()).toInt())
+ LaunchedEffect(dark,lyricMode){prefs.edit().putBoolean("dark",dark).putString("lyrics",lyricMode).apply()}
  fun open(target:String,key:String=""){previous=page;page=target;selected=key;query=""}
  MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFFE5C78D),onPrimary=Color(0xFF111C2C),background=Color(0xFF111C2C),surface=Color(0xFF111C2C),surfaceVariant=Color(0xFF1E2D40)) else lightColorScheme(primary=Color(0xFF795B2C),background=Color(0xFFF8F5EE),surface=Color(0xFFF8F5EE),surfaceVariant=Color(0xFFEBE5D8))) { Surface(modifier=Modifier.fillMaxSize()){ Column(Modifier.safeDrawingPadding().padding(20.dp).then(if(page=="Bible"||page=="Scripture") Modifier.fillMaxSize() else Modifier.verticalScroll(rememberScrollState())),verticalArrangement=Arrangement.spacedBy(12.dp)){
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Bible AI",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary,modifier=Modifier.weight(1f)); TextButton(onClick={dark=!dark}){Text(if(dark) "Light" else "Dark")}}; if(page!="Home") TextButton(onClick={page=previous;previous="Home"}){Text("Back")}; Text(page,style=MaterialTheme.typography.headlineSmall)
