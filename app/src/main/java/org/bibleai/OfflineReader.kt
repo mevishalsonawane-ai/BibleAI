@@ -58,7 +58,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     var panel by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable(ed.id) { mutableStateOf("") }
-    var font by remember { mutableIntStateOf(prefs.getInt("reader-size", 20).coerceIn(16,32)) }
+    var font by remember { mutableIntStateOf(prefs.getInt("reader-size", 18).coerceIn(16,32)) }
     var bookmarks by remember(ed.id) {
         mutableStateOf(prefs.getStringSet("marks-${ed.id}", emptySet()).orEmpty().toSet())
     }
@@ -95,7 +95,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 Surface(shape = MaterialTheme.shapes.medium,
                     color = if (row == selected) MaterialTheme.colorScheme.primaryContainer else if (row.key in highlights) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface) {
                     Text("${row.verse}   ${row.text}", Modifier.fillMaxWidth().clickable { label = row.verse }.padding(12.dp),
-                        fontFamily = FontFamily.Serif, fontSize = font.sp, lineHeight = (font + 8).sp)
+                        fontFamily = FontFamily.Serif, fontSize = font.sp, lineHeight = (font * 1.55f).sp)
                 }
             }
             item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

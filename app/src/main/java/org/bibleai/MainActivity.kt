@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.font.FontFamily
@@ -49,7 +48,7 @@ fun canPublish(role:Role)=role!=Role.MEMBER
  LaunchedEffect(dark,lyricMode){prefs.edit().putBoolean("dark",dark).putString("lyrics",lyricMode).apply()}
  androidx.activity.compose.BackHandler(enabled=page!="Home") { page=previous; previous="Home" }
  fun open(target:String,key:String=""){notificationEdition="";previous=page;page=target;selected=key;query=""}
- MaterialTheme(colorScheme=if(dark) HarmonyDark else HarmonyLight) {
+ MaterialTheme(colorScheme = if (dark) HarmonyDark else HarmonyLight, typography = HarmonyTypography) {
  if (languages.isNotEmpty() && (needsLanguage || choosingLanguage)) {
      ContentLanguageDialog(languages, currentEdition?.languageTag ?: "en", needsLanguage,
          onDismiss = { choosingLanguage = false },
@@ -64,7 +63,7 @@ fun canPublish(role:Role)=role!=Role.MEMBER
  when(page){
  "Home"->{
  HarmonyBanner()
- Card(colors=CardDefaults.cardColors(containerColor=RoyalBlue,contentColor=Color.White),shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()){ Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("VERSE OF THE DAY",color=LuminousCyan);Text(daily?.text ?: if (catalog?.isFailure == true || dailyResult?.isFailure == true) "Scripture unavailable" else "Opening scripture…",style=MaterialTheme.typography.headlineMedium,fontFamily=FontFamily.Serif);Text(if(daily == null || currentEdition == null) "" else "${currentEdition.books[daily.book]?.first} ${daily.chapter}:${daily.verse} · ${currentEdition.language}");OutlinedButton(enabled=daily != null,onClick={open("Scripture",dailyRef)},colors=ButtonDefaults.outlinedButtonColors(contentColor=LuminousCyan)){Text("Read verse")}} }
+ Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer,contentColor=MaterialTheme.colorScheme.onPrimaryContainer),shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()){ Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("Verse of the day", style = MaterialTheme.typography.labelLarge);Text(daily?.text ?: if (catalog?.isFailure == true || dailyResult?.isFailure == true) "Scripture unavailable" else "Opening scripture…",style=HarmonyReadingText,fontFamily=FontFamily.Serif);Text(if(daily == null || currentEdition == null) "" else "${currentEdition.books[daily.book]?.first} ${daily.chapter}:${daily.verse} · ${currentEdition.language}");OutlinedButton(enabled=daily != null,onClick={open("Scripture",dailyRef)},colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.onPrimaryContainer)){Text("Read verse")}} }
  ElevatedCard(onClick={open("Church Service")},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text("CHURCH SERVICE",color=MaterialTheme.colorScheme.primary);Text("Sunday Worship",style=MaterialTheme.typography.titleLarge);Text("View order of service")}}
  Text("Explore",style=MaterialTheme.typography.titleLarge)
  listOf("Bible","Songs","AI Study","Groups","Church Service","Settings").chunked(2).forEach{pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){pair.forEach{label->ElevatedCard(onClick={open(label)},modifier=Modifier.weight(1f)){Column(Modifier.padding(20.dp)){Text(when(label){"Bible"->"✦";"Songs"->"♫";"AI Study"->"✧";else->"·"},style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary);Text(label,style=MaterialTheme.typography.titleMedium)}}}}}
@@ -82,7 +81,7 @@ fun canPublish(role:Role)=role!=Role.MEMBER
              }
          }
      }
-     Text(song.lyrics(lyricMode), style = MaterialTheme.typography.titleLarge)
+     Text(song.lyrics(lyricMode), style = HarmonyReadingText)
      Text(song.credit)
  }
  "Church Service"-> LocalService(prefs,role) { item -> open(item.target,item.key); notificationEdition=item.edition }
