@@ -126,7 +126,7 @@ fun canPublish(role:Role)=role!=Role.MEMBER
  "More" -> listOf(
      Triple("Church Service", "Plan or follow the order of worship", R.drawable.nav_service),
      Triple("AI Study", "Explore topics in ${currentEdition?.language ?: "scripture"}", R.drawable.nav_study),
-     Triple("Groups", "${members.size} local members", R.drawable.nav_members),
+     Triple("Groups", "Offline invitations and approvals", R.drawable.nav_members),
      Triple("Settings", "Language, reading size and reminders", R.drawable.nav_settings)
  ).forEach { (destination, detail, icon) ->
      ElevatedCard(onClick = { open(destination) }, modifier = Modifier.fillMaxWidth()) {
@@ -160,7 +160,13 @@ fun canPublish(role:Role)=role!=Role.MEMBER
      }
  }
  "Church Service"-> LocalService(prefs, role, store, currentEdition, editions.firstOrNull()) { item -> open(item.target,item.key); notificationEdition=item.edition }
- "Groups" -> GroupDirectory(role, { role = it }, members, ::saveMembers)
+ "Groups" -> {
+     OfflineGroupsScreen()
+     HorizontalDivider()
+     var directory by rememberSaveable { mutableStateOf(false) }
+     TextButton(onClick = { directory = !directory }) { Text(if (directory) "Hide assignment directory" else "Local service assignment directory") }
+     if (directory) GroupDirectory(role, { role = it }, members, ::saveMembers)
+ }
  "AI Study"-> if(currentEdition!=null) PassageStudy(store,currentEdition) { row -> open("Scripture",row.key);notificationEdition=currentEdition.id } else Text("Opening scripture…")
  "Settings"->{
      OutlinedButton(onClick = { choosingLanguage = true }, enabled = languages.isNotEmpty()) {
