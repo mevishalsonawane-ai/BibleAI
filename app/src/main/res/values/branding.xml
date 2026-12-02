@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Divine Harmony</string>
+    <color name="harmony_navy">#081A46</color>
+    <style name="HarmonyLaunch" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/harmony_navy</item>
+        <item name="android:statusBarColor">@color/harmony_navy</item>
+        <item name="android:navigationBarColor">@color/harmony_navy</item>
+        <item name="android:colorAccent">#65EAF8</item>
+    </style>
+</resources>

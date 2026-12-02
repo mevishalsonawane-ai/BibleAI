@@ -1,4 +1,4 @@
-# Bible AI for Android
+# Divine Harmony for Android
 
 Read installed scripture offline in English, Marathi, Hindi, Tamil, Telugu, Malayalam, Gujarati and Kannada. Choose a book, chapter or verse, search an edition, share passages, change text size and save bookmarks, highlights and notes on the device. English includes World English Bible Protestant and Catholic editions. The seven Indian Revised Version editions contain 66 books each. Open **Bible → Tools → Edition credits** for the publisher's notice.
 

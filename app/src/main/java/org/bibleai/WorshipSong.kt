@@ -33,5 +33,5 @@ val songs = listOf(
     WorshipSong("Amazing Grace", "Amazing Grace", "Amazing grace! How sweet the sound\nThat saved a wretch like me!\nI once was lost, but now am found,\nWas blind, but now I see.", null,
         "John Newton · Amazing Grace, opening stanza"),
     WorshipSong("प्रभु येशू (sample)", "Prabhu Yeshu", "प्रभु येशू तेरा धन्यवाद", "Prabhu Yeshu tera dhanyavaad",
-        "Bible AI · Hindi sample line")
+        "Divine Harmony · Hindi sample line")
 ).associateBy { it.title }

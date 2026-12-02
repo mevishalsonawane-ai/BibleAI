@@ -16,9 +16,9 @@ adb shell pidof org.bibleai | tee "$out/pid.txt"
 test -s "$out/pid.txt"
 adb shell uiautomator dump /sdcard/bibleai-window.xml
 adb pull /sdcard/bibleai-window.xml "$out/window.xml"
-grep -q 'Bible AI' "$out/window.xml"
+grep -q 'Divine Harmony' "$out/window.xml"
 adb logcat -d -b crash > "$out/crashes.txt"
 if grep -q 'Process: org.bibleai' "$out/crashes.txt"; then
-  echo 'Bible AI crashed'
+  echo 'Divine Harmony crashed'
   exit 1
 fi
