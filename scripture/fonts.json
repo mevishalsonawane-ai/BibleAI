@@ -1,0 +1,44 @@
+{
+  "latin": {
+    "path": "ofl/notosans/",
+    "file": "NotoSans[wdth,wght].ttf",
+    "fontSha256": "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d",
+    "licenseSha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a"
+  },
+  "devanagari": {
+    "path": "ofl/notosansdevanagari/",
+    "file": "NotoSansDevanagari[wdth,wght].ttf",
+    "fontSha256": "14ec4af41f27482216d1c2229f417ff9b1425e1babb014e57d1d40d03229853e",
+    "licenseSha256": "a216f6f8d85c7228093e0ee5e258d9d377e6671f68acb4db1930b29583d0f331"
+  },
+  "tamil": {
+    "path": "ofl/notosanstamil/",
+    "file": "NotoSansTamil[wdth,wght].ttf",
+    "fontSha256": "aa3a9b321f4b0bb2c40203ffbde9af89713227866e0e13f76e5b9eeea727cf88",
+    "licenseSha256": "f8ff8ce7d0a81bf8d5e121c635ef027250c531f2fd37d5988b8dd6e45f19d7f1"
+  },
+  "telugu": {
+    "path": "ofl/notosanstelugu/",
+    "file": "NotoSansTelugu[wdth,wght].ttf",
+    "fontSha256": "e618af7bf999df192ed4f388eba2e563f2b5015034e9cbb317b5bd793bd7334d",
+    "licenseSha256": "481c72a8f1b4f645a7e6b10326be41b2da2c15cb470ff48a07fab773eed00102"
+  },
+  "malayalam": {
+    "path": "ofl/notosansmalayalam/",
+    "file": "NotoSansMalayalam[wdth,wght].ttf",
+    "fontSha256": "312e0e7c3cc15fa09eb42a8f749eeb246b593ed420e3c81aafe8d910c3a6fb56",
+    "licenseSha256": "1df18163a0bf60f02131401ba1609df90051f40c4047684dda1c8a2e9586f7f2"
+  },
+  "gujarati": {
+    "path": "ofl/notosansgujarati/",
+    "file": "NotoSansGujarati[wdth,wght].ttf",
+    "fontSha256": "9901d8552f1dd5d2c50dbd4caa6f6e174e74e8264f06594ab259ae6e7b1ac428",
+    "licenseSha256": "c0b88977aa18b5e4fd05d646d560da89fde61b6581fa4507cb00dd90bd1bf7d4"
+  },
+  "kannada": {
+    "path": "ofl/notosanskannada/",
+    "file": "NotoSansKannada[wdth,wght].ttf",
+    "fontSha256": "cca4f3b3a8cb12fb261f1b43baf5d2f7f59d90fe123d41f0065ed3a183997ec9",
+    "licenseSha256": "9d49a4e56df9b36403b139f48bf07fd87cc5e716cb3203c54b04b674adb16238"
+  }
+}
