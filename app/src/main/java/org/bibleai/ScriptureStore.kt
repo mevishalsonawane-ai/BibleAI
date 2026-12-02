@@ -8,7 +8,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.zip.GZIPInputStream
 
-data class Edition(val id: String, val language: String, val title: String, val canon: String,
+data class Edition(val id: String, val languageTag: String, val language: String, val title: String, val canon: String,
                    val revision: String, val books: Map<String, Pair<String, Int>>)
 data class Passage(val book: String, val chapter: Int, val verse: String, val text: String) {
     val key get() = "$book $chapter:$verse"
@@ -20,7 +20,7 @@ class ScriptureStore(private val context: Context) {
         (0 until catalog.length()).map { i ->
             val item = catalog.getJSONObject(i)
             val books = item.getJSONObject("books")
-            Edition(item.getString("id"), item.getString("language"), item.getString("title"),
+            Edition(item.getString("id"), item.getString("tag"), item.getString("language"), item.getString("title"),
                 item.getString("canon"), item.getString("xmlSha256"), books.keys().asSequence().associate { code ->
                     val book = books.getJSONArray(code)
                     code to (book.getString(0) to book.getInt(1))

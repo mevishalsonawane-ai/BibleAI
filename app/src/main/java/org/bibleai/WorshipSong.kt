@@ -4,7 +4,7 @@ import java.text.Normalizer
 import java.util.Locale
 
 data class WorshipSong(val title: String, val alias: String, val original: String,
-                      val roman: String?, val credit: String) {
+                      val roman: String?, val credit: String, val languageTag: String) {
     init {
         require(roman == null || original.lines().size == roman.lines().size)
     }
@@ -29,9 +29,22 @@ fun normalizeSongQuery(input: String): String {
     }.replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ").trim()
 }
 
+private val originalLanguageSongs = listOf(
+    refrain("mr", "तुझी स्तुती", "Tujhi stuti", "प्रभू, तुझी स्तुती गातो\nतुझ्या प्रेमात शांती लाभते"),
+    refrain("ta", "உம்மைத் துதிப்போம்", "Ummaith thuthippom", "இறைவா, உம்மைத் துதிப்போம்\nஉம் அன்பில் அமைதி பெறுவோம்"),
+    refrain("te", "నిన్ను స్తుతిస్తాం", "Ninnu stutistaam", "ప్రభువా, నిన్ను స్తుతిస్తాం\nనీ ప్రేమలో శాంతిని పొందుతాం"),
+    refrain("ml", "നിന്നെ സ്തുതിക്കുന്നു", "Ninne sthuthikkunnu", "കർത്താവേ, നിന്നെ സ്തുതിക്കുന്നു\nനിൻ സ്നേഹത്തിൽ സമാധാനം കണ്ടെത്തുന്നു"),
+    refrain("gu", "તારી સ્તુતિ", "Taari stuti", "પ્રભુ, તારી સ્તુતિ કરીએ\nતારા પ્રેમમાં શાંતિ પામીએ"),
+    refrain("kn", "ನಿನ್ನನ್ನು ಸ್ತುತಿಸುತ್ತೇವೆ", "Ninnannu stutisutteve", "ಕರ್ತನೇ, ನಿನ್ನನ್ನು ಸ್ತುತಿಸುತ್ತೇವೆ\nನಿನ್ನ ಪ್ರೀತಿಯಲ್ಲಿ ಶಾಂತಿಯನ್ನು ಕಾಣುತ್ತೇವೆ"),
+)
+
+private fun refrain(tag: String, title: String, alias: String, lyrics: String) =
+    WorshipSong(title, alias, lyrics, null, "Divine Harmony · Original sample refrain", tag)
+
 val songs = listOf(
     WorshipSong("Amazing Grace", "Amazing Grace", "Amazing grace! How sweet the sound\nThat saved a wretch like me!\nI once was lost, but now am found,\nWas blind, but now I see.", null,
-        "John Newton · Amazing Grace, opening stanza"),
+        "John Newton · Amazing Grace, opening stanza", "en"),
     WorshipSong("प्रभु येशू (sample)", "Prabhu Yeshu", "प्रभु येशू तेरा धन्यवाद", "Prabhu Yeshu tera dhanyavaad",
-        "Divine Harmony · Hindi sample line")
+        "Divine Harmony · Hindi sample line", "hi"),
+    *originalLanguageSongs.toTypedArray()
 ).associateBy { it.title }

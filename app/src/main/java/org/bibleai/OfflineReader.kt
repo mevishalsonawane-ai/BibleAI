@@ -77,7 +77,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     val state = rememberLazyListState()
     LaunchedEffect(ed.id, selected?.key) {
         if (selected != null) {
-            prefs.edit().putString("edition", ed.id).putString("position-${ed.id}", selected.key).apply()
+            prefs.edit().putString("position-${ed.id}", selected.key).apply()
             state.scrollToItem((rows.indexOf(selected) - 1).coerceAtLeast(0))
         }
     }
@@ -110,7 +110,13 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             when (panel) {
                 "Navigate" -> {
                     val names = editions.map { "${it.language} · ${it.canon}" }
-                    Choice("Edition", names, names[editions.indexOf(ed)]) { editionId = editions[it].id }
+                    Choice("Edition", names, names[editions.indexOf(ed)]) { index ->
+                        val chosen = editions[index]
+                        editionId = chosen.id
+                        if (chosen.languageTag == prefs.getString(CONTENT_LANGUAGE, null)) {
+                            prefs.edit().putString("edition", chosen.id).apply()
+                        }
+                    }
                     if (ed.language != "English") Text("Catholic edition unavailable in this language.")
                     val codes = ed.books.keys.toList()
                     val english = editions.first().books

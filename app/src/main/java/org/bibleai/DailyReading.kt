@@ -59,7 +59,8 @@ class DailyReminderReceiver : BroadcastReceiver() {
                 if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) return@execute
                 val store = ScriptureStore(context)
-                val edition = store.editions.find { it.id == prefs.getString("edition", "") } ?: store.editions.first()
+                val edition = defaultEdition(store.editions, prefs.getString(CONTENT_LANGUAGE, null),
+                    prefs.getString("edition", null)) ?: return@execute
                 val ref = dailyReference(ZonedDateTime.now().toLocalDate().toEpochDay())
                 val book = ref.substringBefore(" ")
                 val chapter = ref.substringAfter(" ").substringBefore(":").toInt()
@@ -100,7 +101,7 @@ fun ReminderSettings() {
         enable(granted)
     }
     Text("Daily verse reminder", style = MaterialTheme.typography.titleMedium)
-    Text("Uses the reader’s selected edition and your device’s local time.")
+    Text("Uses your default content language and your device’s local time.")
     Switch(checked = enabled, onCheckedChange = {
         if (it && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
