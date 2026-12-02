@@ -42,7 +42,7 @@ fun Choice(label: String, options: List<String>, current: String, choose: (Int) 
 }
 
 @Composable
-fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: String, linkedEdition: String = "", role: Role = Role.MEMBER) {
+fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: String, linkedEdition: String = "") {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("bible_preferences", 0) }
     var editionId by rememberSaveable { mutableStateOf(linkedEdition.takeIf { id -> editions.any { it.id == id } } ?: prefs.getString("edition", null) ?: editions.first().id) }
@@ -147,8 +147,8 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                     if (selected != null) {
                         val key = selected.key
                         var added by remember(key, ed.id) { mutableStateOf(false) }
-                        if (canPublish(role)) TextButton(enabled = !added, onClick = {
-                            appendReading(prefs, role, ed, selected); added = true
+                        TextButton(enabled = !added, onClick = {
+                            appendReading(prefs, ed, selected); added = true
                         }) { Text(if (added) "Added to service draft" else "Add reading to service") }
                         TextButton(onClick = {
                             bookmarks = if (key in bookmarks) bookmarks - key else bookmarks + key

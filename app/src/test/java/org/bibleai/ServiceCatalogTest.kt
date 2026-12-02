@@ -8,8 +8,8 @@ class ServiceCatalogTest {
         val known = serviceActivities.values.flatten().toSet()
         assertTrue(serviceOutlines.values.all { it.isNotEmpty() && known.containsAll(it) })
     }
-    @Test fun assignmentChoicesIncludeDirectoryPreviousPeopleAndRoles() {
-        val options = assignmentChoices(setOf("Mary"), listOf(ServiceItem("Prayer", "Mary"), ServiceItem("Reading", "John")))
+    @Test fun assignmentChoicesIncludePreviousPeopleAndRoles() {
+        val options = assignmentChoices(listOf(ServiceItem("Prayer", "Mary"), ServiceItem("Reading", "John")))
         assertEquals(1, options.count { it == "Mary" })
         assertTrue(options.containsAll(listOf("John","Reader")))
     }

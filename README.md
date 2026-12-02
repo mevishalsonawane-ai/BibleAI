@@ -2,7 +2,7 @@
 
 Read installed scripture offline in English, Marathi, Hindi, Tamil, Telugu, Malayalam, Gujarati and Kannada. Choose a book, chapter or verse, search an edition, share passages, change text size and save bookmarks, highlights and notes on the device. English includes World English Bible Protestant and Catholic editions. The seven Indian Revised Version editions contain 66 books each. Open **Bible → Tools → Edition credits** for the publisher's notice.
 
-Compare the same reference across editions. Settings includes an optional local daily verse reminder. Study retrieves matching passages and citations offline. The worship library includes line-aligned original and Roman lyrics. The device-only service editor saves drafts, assignments, scripture and song links, and separately published revisions. Group enrollment uses offline signed QR exchanges. The creator reviews each request on their own phone. Applicants scan the decision to update their local status. Group administration is tied to the creator’s installation. See AGENTS.md for the standing APK-only, server-free architecture requirement.
+Compare the same reference across editions. Settings includes an optional local daily verse reminder. Study retrieves matching passages and citations offline. The worship library includes line-aligned original and Roman lyrics. The device-only service editor saves drafts, assignments, scripture and song links, and separately published revisions. See AGENTS.md for the standing APK-only, server-free architecture requirement.
 
 ## Build and verify
 

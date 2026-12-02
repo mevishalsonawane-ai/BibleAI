@@ -26,9 +26,6 @@ class MainActivity: ComponentActivity(){
      setContent { BibleApp(if(linked) intent.getStringExtra("reading").orEmpty() else "",
          if(linked) intent.getStringExtra("edition").orEmpty() else "") } }
 }
-enum class Role { ADMIN, CONTRIBUTOR, MEMBER }
-fun canAddMember(role:Role)=role==Role.ADMIN
-fun canPublish(role:Role)=role!=Role.MEMBER
 @Composable fun BibleApp(link: String = "", linkedEdition: String = ""){
  val prefs=LocalContext.current.getSharedPreferences("bible_preferences",0)
  val context = LocalContext.current.applicationContext
@@ -48,10 +45,14 @@ fun canPublish(role:Role)=role!=Role.MEMBER
          .firstOrNull { it.verse == dailyRef.substringAfter(":") } }
  }
  val daily = dailyResult?.getOrNull()
- var page by rememberSaveable { mutableStateOf(if(link.isEmpty()) "Home" else "Scripture") }; var history by rememberSaveable { mutableStateOf(arrayOf("Home")) }; var query by remember { mutableStateOf("") }; var selected by rememberSaveable { mutableStateOf(link) }; var notificationEdition by rememberSaveable { mutableStateOf(linkedEdition) }; var dark by rememberSaveable { mutableStateOf(prefs.getBoolean("dark",true)) }; var lyricMode by rememberSaveable { mutableStateOf(prefs.getString("lyrics","Both")?.takeIf { it in listOf("Original","Roman","Both") } ?: "Both") }; var role by rememberSaveable { mutableStateOf(Role.ADMIN) }; var members by remember { mutableStateOf(prefs.getStringSet("local-members",emptySet()).orEmpty().toSet()) }
- fun saveMembers(next:Set<String>) { members=next; prefs.edit().putStringSet("local-members",next).apply() }
+ var page by rememberSaveable { mutableStateOf(if(link.isEmpty()) "Home" else "Scripture") }; var history by rememberSaveable { mutableStateOf(arrayOf("Home")) }; var query by remember { mutableStateOf("") }; var selected by rememberSaveable { mutableStateOf(link) }; var notificationEdition by rememberSaveable { mutableStateOf(linkedEdition) }; var dark by rememberSaveable { mutableStateOf(prefs.getBoolean("dark",true)) }; var lyricMode by rememberSaveable { mutableStateOf(prefs.getString("lyrics","Both")?.takeIf { it in listOf("Original","Roman","Both") } ?: "Both") }
  LaunchedEffect(dark,lyricMode){prefs.edit().putBoolean("dark",dark).putString("lyrics",lyricMode).apply()}
  val tabs = listOf("Home", "Bible", "Songs", "More")
+ val destinations = tabs + listOf("Church Service", "AI Study", "Settings", "Scripture", "Lyrics")
+ LaunchedEffect(Unit) {
+     history = history.filter { it in destinations }.toTypedArray()
+     if (page !in destinations) page = "Home"
+ }
  fun back() {
      page = history.lastOrNull() ?: "Home"
      history = history.dropLast(1).toTypedArray()
@@ -121,12 +122,11 @@ fun canPublish(role:Role)=role!=Role.MEMBER
      }
  }
  Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer,contentColor=MaterialTheme.colorScheme.onPrimaryContainer),shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()){ Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("Verse of the day", style = MaterialTheme.typography.labelLarge);Text(daily?.text ?: if (catalog?.isFailure == true || dailyResult?.isFailure == true) "Scripture unavailable" else "Opening scripture…",style=HarmonyReadingText,fontFamily=contentFont(currentEdition?.languageTag));Text(if(daily == null || currentEdition == null) "" else "${currentEdition.books[daily.book]?.first} ${daily.chapter}:${daily.verse} · ${currentEdition.language}");OutlinedButton(enabled=daily != null,onClick={open("Scripture",dailyRef)},colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.onPrimaryContainer)){Text("Read verse")}} }
- ElevatedCard(onClick={open("Church Service")},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text("Church service",color=MaterialTheme.colorScheme.primary);Text("Sunday Worship",style=MaterialTheme.typography.titleLarge);Text(if (canPublish(role)) "Plan activities and assign people" else "View published order")}}
+ ElevatedCard(onClick={open("Church Service")},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text("Church service",color=MaterialTheme.colorScheme.primary);Text("Sunday Worship",style=MaterialTheme.typography.titleLarge);Text("Plan activities and assign people")}}
  }
  "More" -> listOf(
      Triple("Church Service", "Plan or follow the order of worship", R.drawable.nav_service),
      Triple("AI Study", "Explore topics in ${currentEdition?.language ?: "scripture"}", R.drawable.nav_study),
-     Triple("Groups", "Offline invitations and approvals", R.drawable.nav_members),
      Triple("Settings", "Language, reading size and reminders", R.drawable.nav_settings)
  ).forEach { (destination, detail, icon) ->
      ElevatedCard(onClick = { open(destination) }, modifier = Modifier.fillMaxWidth()) {
@@ -136,7 +136,7 @@ fun canPublish(role:Role)=role!=Role.MEMBER
              } }, trailingContent = { Text("›") })
      }
  }
- "Bible","Scripture"->{ if(editions.isNotEmpty()) OfflineReader(store, editions, if(page=="Scripture") selected else "", notificationEdition.ifBlank { currentEdition?.id.orEmpty() },role) else Text(if(catalog?.isFailure == true) "Could not open scripture catalog" else "Opening scripture…") }
+ "Bible","Scripture"->{ if(editions.isNotEmpty()) OfflineReader(store, editions, if(page=="Scripture") selected else "", notificationEdition.ifBlank { currentEdition?.id.orEmpty() }) else Text(if(catalog?.isFailure == true) "Could not open scripture catalog" else "Opening scripture…") }
  "Songs"-> SongLibrary(languages, contentLanguage?.languageTag ?: "en", query, { query=it }) {
      open("Lyrics",it)
  }
@@ -152,21 +152,12 @@ fun canPublish(role:Role)=role!=Role.MEMBER
      val lyricsLanguage = if (lyricMode == "Roman" && song.roman != null) "en" else song.languageTag
      Text(song.lyrics(lyricMode), style = HarmonyReadingText, fontFamily = contentFont(lyricsLanguage))
      Text(song.credit)
-     if (canPublish(role)) {
          var added by remember(song.title) { mutableStateOf(false) }
-         FilledTonalButton(enabled = !added, onClick = { addSongToDraft(prefs, role, song.title); added = true }) {
+         FilledTonalButton(enabled = !added, onClick = { addSongToDraft(prefs, song.title); added = true }) {
              Text(if (added) "Added to service draft" else "Add to service")
          }
-     }
  }
- "Church Service"-> LocalService(prefs, role, store, currentEdition, editions.firstOrNull()) { item -> open(item.target,item.key); notificationEdition=item.edition }
- "Groups" -> {
-     OfflineGroupsScreen()
-     HorizontalDivider()
-     var directory by rememberSaveable { mutableStateOf(false) }
-     TextButton(onClick = { directory = !directory }) { Text(if (directory) "Hide assignment directory" else "Local service assignment directory") }
-     if (directory) GroupDirectory(role, { role = it }, members, ::saveMembers)
- }
+ "Church Service"-> LocalService(prefs, store, currentEdition, editions.firstOrNull()) { item -> open(item.target,item.key); notificationEdition=item.edition }
  "AI Study"-> if(currentEdition!=null) PassageStudy(store,currentEdition) { row -> open("Scripture",row.key);notificationEdition=currentEdition.id } else Text("Opening scripture…")
  "Settings"->{
      OutlinedButton(onClick = { choosingLanguage = true }, enabled = languages.isNotEmpty()) {

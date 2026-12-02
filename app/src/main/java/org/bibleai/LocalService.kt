@@ -20,9 +20,6 @@ private val startingService = listOf(ServiceItem("Opening prayer"),
     ServiceItem("Psalm 23:1", target = "Scripture", key = "PSA 23:1", edition = "engwebp"),
     ServiceItem("Amazing Grace", target = "Lyrics", key = "Amazing Grace"))
 
-fun visibleService(role: Role, draft: List<ServiceItem>, published: List<ServiceItem>?) =
-    if (canPublish(role)) draft else published.orEmpty()
-
 private fun encode(items: List<ServiceItem>): String = JSONArray().apply {
     for (item in items) put(JSONObject().put("title", item.title).put("person", item.person)
         .put("target", item.target).put("key", item.key).put("edition", item.edition))
@@ -38,22 +35,21 @@ private fun loadItems(prefs: SharedPreferences, key: String): List<ServiceItem>?
     }
 }
 
-fun appendReading(prefs: SharedPreferences, role: Role, edition: Edition, verse: Passage) {
-    if (!canPublish(role)) return
+fun appendReading(prefs: SharedPreferences, edition: Edition, verse: Passage) {
     val items = loadItems(prefs, "service-draft") ?: startingService
     val title = "${edition.books.getValue(verse.book).first} ${verse.chapter}:${verse.verse}"
     val reading = ServiceItem(title, target = "Scripture", key = verse.key, edition = edition.id)
     prefs.edit().putString("service-draft", encode(items + reading)).apply()
 }
 
-fun addSongToDraft(prefs: SharedPreferences, role: Role, title: String) {
-    if (!canPublish(role) || title !in songs) return
+fun addSongToDraft(prefs: SharedPreferences, title: String) {
+    if (title !in songs) return
     val items = loadItems(prefs, "service-draft") ?: startingService
     prefs.edit().putString("service-draft", encode(items + ServiceItem(title, target = "Lyrics", key = title))).apply()
 }
 
 @Composable
-fun LocalService(prefs: SharedPreferences, role: Role, store: ScriptureStore, edition: Edition?, english: Edition?, open: (ServiceItem) -> Unit) {
+fun LocalService(prefs: SharedPreferences, store: ScriptureStore, edition: Edition?, english: Edition?, open: (ServiceItem) -> Unit) {
     var draft by remember { mutableStateOf(loadItems(prefs, "service-draft") ?: startingService) }
     var published by remember { mutableStateOf(loadItems(prefs, "service-published")) }
     var title by rememberSaveable { mutableStateOf("") }
@@ -64,7 +60,6 @@ fun LocalService(prefs: SharedPreferences, role: Role, store: ScriptureStore, ed
         draft = next
         editing = -1; title = ""; person = ""
     }
-    val editor = canPublish(role)
     var sheet by rememberSaveable { mutableStateOf("") }
     var outline by rememberSaveable { mutableStateOf("") }
     fun edit(index: Int, value: String = "") {
@@ -73,16 +68,15 @@ fun LocalService(prefs: SharedPreferences, role: Role, store: ScriptureStore, ed
         person = draft.getOrNull(index)?.person.orEmpty()
         sheet = "edit"
     }
-    val visible = visibleService(role, draft, published)
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(contentColor = Color.White)) {
         Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(RoyalBlue, Color(0xFF305D74)))).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (editor) "Service planner" else "Order of worship", style = MaterialTheme.typography.headlineSmall)
-            Text("${visible.size} activities · ${if (published == null) "Unpublished" else if (editor && draft != published) "Unpublished edits" else "Published"}",
+            Text("Service planner", style = MaterialTheme.typography.headlineSmall)
+            Text("${draft.size} activities · ${if (published == null) "Unpublished" else if (draft != published) "Unpublished edits" else "Published"}",
                 style = MaterialTheme.typography.bodyMedium)
         }
     }
-    if (editor) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { sheet = "activities" }) { Text("Add activity") }
         OutlinedButton(onClick = { sheet = "outlines" }) { Text("Use outline") }
     }
@@ -112,7 +106,7 @@ fun LocalService(prefs: SharedPreferences, role: Role, store: ScriptureStore, ed
             }
         } else FilledTonalButton(onClick = { following = true }) { Text("Follow published service") }
     }
-    visible.forEachIndexed { index, item ->
+    draft.forEachIndexed { index, item ->
         var menu by remember { mutableStateOf(false) }
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -124,7 +118,7 @@ fun LocalService(prefs: SharedPreferences, role: Role, store: ScriptureStore, ed
                     else TextButton(onClick = { open(item) }) { Text(item.title) }
                     if (item.person.isNotEmpty()) Text(item.person, style = MaterialTheme.typography.labelLarge)
                 }
-                if (editor) Box {
+                Box {
                     TextButton(onClick = { menu = true }) { Text("Edit") }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem(text = { Text("Edit or assign") }, onClick = { menu = false; edit(index) })
@@ -138,8 +132,6 @@ fun LocalService(prefs: SharedPreferences, role: Role, store: ScriptureStore, ed
             }
         }
     }
-    if (visible.isEmpty() && !editor) Text("No published service")
-    if (!editor) return
     Button(enabled = draft != published && draft.isNotEmpty(), onClick = {
         prefs.edit().putString("service-published", encode(draft)).putInt("service-step", 0).apply()
         published = draft.toList()
@@ -180,7 +172,7 @@ fun LocalService(prefs: SharedPreferences, role: Role, store: ScriptureStore, ed
                 save(if (editing in draft.indices) draft.toMutableList().also { it[editing] = item } else draft + item)
                 sheet = ""
             }) { Text("Save") } }, dismissButton = { TextButton(onClick = { sheet = "" }) { Text("Cancel") } })
-        "assign" -> OptionSheet("Assign activity", mapOf("" to assignmentChoices(prefs.getStringSet("local-members", emptySet()).orEmpty(), draft)),
+        "assign" -> OptionSheet("Assign activity", mapOf("" to assignmentChoices(draft)),
             { sheet = "edit" }) { person = it; sheet = "edit" }
         "remove" -> AlertDialog(onDismissRequest = { sheet = "" }, title = { Text("Remove ${draft.getOrNull(editing)?.title.orEmpty()}?") },
             confirmButton = { TextButton(onClick = { save(draft.filterIndexed { i, _ -> i != editing }); sheet = "" }) { Text("Remove") } },

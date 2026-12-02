@@ -16,8 +16,8 @@ val serviceOutlines = linkedMapOf(
     "Family worship" to listOf("Welcome", "Opening hymn", "Children’s message", "Gospel reading", "Sermon", "Closing hymn", "Blessing")
 )
 
-fun assignmentChoices(members: Set<String>, items: List<ServiceItem>) =
-    (members.sorted() + items.map { it.person }.filter { it.isNotBlank() } +
+fun assignmentChoices(items: List<ServiceItem>) =
+    (items.map { it.person }.filter { it.isNotBlank() } +
         listOf("Pastor", "Priest", "Worship leader", "Choir", "Reader", "Usher")).distinct()
 
 fun moveActivity(items: List<ServiceItem>, index: Int, offset: Int): List<ServiceItem> {
