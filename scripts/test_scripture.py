@@ -3,6 +3,8 @@ import json
 import sqlite3
 import tempfile
 import unittest
+import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from import_scripture import ROOT, verified, verses
 
@@ -48,7 +50,7 @@ class ImportTests(unittest.TestCase):
         for ed in catalog:
             with self.subTest(edition=ed["id"]), tempfile.TemporaryDirectory() as tmp:
                 dbfile = Path(tmp) / "bible.db"
-                dbfile.write_bytes(gzip.decompress((assets / (ed["id"] + ".gz")).read_bytes()))
+                dbfile.write_bytes(gzip.decompress((assets / (ed["id"] + ".pack")).read_bytes()))
                 db = sqlite3.connect(dbfile)
                 try:
                     self.assertEqual(db.execute("select count(distinct book),count(*) from verse").fetchone(),
@@ -58,6 +60,26 @@ class ImportTests(unittest.TestCase):
                                                    (book, chapter, verse)).fetchone()[0].strip())
                 finally:
                     db.close()
+
+    def test_apk_contains_readable_edition_packs_and_notices(self):
+        path = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+        with zipfile.ZipFile(path) as apk:
+            catalog = json.loads(apk.read("assets/scripture/catalog.json"))
+            for ed in catalog:
+                eid = ed["id"]
+                with self.subTest(edition=eid), tempfile.TemporaryDirectory() as tmp:
+                    dbfile = Path(tmp) / "scripture.db"
+                    dbfile.write_bytes(gzip.decompress(apk.read(f"assets/scripture/{eid}.pack")))
+                    with zipfile.ZipFile(ROOT / f"build/scripture-cache/{eid}.zip") as archive:
+                        self.assertEqual(apk.read(f"assets/scripture/{eid}.htm"), archive.read(f"{eid}_about.htm"))
+                        xml = ET.fromstring(archive.read(f"{eid}_vpl.xml"))
+                        expected = [(v.get("b"), int(v.get("c")), v.get("v"), v.text)
+                                    for v in xml if (v.text or "").strip()]
+                    db = sqlite3.connect(dbfile)
+                    try:
+                        self.assertEqual(db.execute("SELECT * FROM verse ORDER BY rowid").fetchall(), expected)
+                    finally:
+                        db.close()
 
 
 if __name__ == "__main__":

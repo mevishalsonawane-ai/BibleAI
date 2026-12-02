@@ -84,7 +84,7 @@ def build(edition, cache, dest):
         zipped = Path(tmp) / "data.gz"
         with path.open("rb") as src, zipped.open("wb") as out, gzip.GzipFile(filename="", fileobj=out, mode="wb", mtime=0, compresslevel=6) as gz:
             shutil.copyfileobj(src, gz)
-        zipped.replace(dest / (eid + ".gz"))
+        zipped.replace(dest / (eid + ".pack"))
     (dest / (eid + ".htm")).write_bytes(notice)
 
 

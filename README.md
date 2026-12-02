@@ -18,3 +18,7 @@ The first build downloads the publisher's VPL archives to `build/scripture-cache
 The manifest in `scripture/editions.json` pins the XML text and original copyright notices by SHA-256. Book names come from the corresponding publisher USFM book headers. The importer validates unique references and chapter coverage, retains source verse bridges, and excludes only manifest-listed references for which the publisher supplies no text. New source versions require explicit review and updated hashes. The VPL format contains verse text, without editorial notes or section headings. Scripture text retains its publisher's license.
 
 CI uploads the debug APK after mandatory checks and before the separate emulator smoke step.
+
+## Development handover
+
+The package test reads the final APK, opens all nine edition databases, and compares every stored reference, verse and publisher notice to the locked inputs. The Android unit suite covers local publication visibility, role policy, song matching, study terms, combined verse labels and reminder scheduling. Device-level installation, upgrades, notification delivery and accessibility require separate verification. Production group authentication and sync, additional licensed songs, reviewed transliteration ingestion and benchmarked optional model inference remain open.

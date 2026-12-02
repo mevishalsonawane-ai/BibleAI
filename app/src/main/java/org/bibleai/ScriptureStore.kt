@@ -33,7 +33,7 @@ class ScriptureStore(private val context: Context) {
         if (!file.exists()) {
             val tmp = File.createTempFile("scripture-", ".tmp", file.parentFile)
             try {
-                context.assets.open("scripture/${edition.id}.gz").use { asset ->
+                context.assets.open("scripture/${edition.id}.pack").use { asset ->
                     GZIPInputStream(asset).use { input -> tmp.outputStream().use { input.copyTo(it) } }
                 }
                 Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
