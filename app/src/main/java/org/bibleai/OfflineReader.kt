@@ -98,7 +98,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             items(rows, key = { it.key }) { row ->
                 Surface(shape = MaterialTheme.shapes.medium,
                     color = if (row == selected) MaterialTheme.colorScheme.primaryContainer else if (row.key in highlights) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface) {
-                    Text("${row.verse}   ${row.text}", Modifier.fillMaxWidth().clickable { label = row.verse }.padding(12.dp),
+                    Text("${row.verse}   ${row.text}", Modifier.fillMaxWidth().clickable { label = row.verse; panel = "Verse actions" }.padding(12.dp),
                         fontFamily = contentFont(ed.languageTag), fontSize = font.sp, lineHeight = (font * 1.55f).sp)
                 }
             }
@@ -143,7 +143,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                         }
                     }
                 }
-                "Tools" -> {
+                "Tools", "Verse actions" -> {
                     if (selected != null) {
                         val key = selected.key
                         var added by remember(key, ed.id) { mutableStateOf(false) }
@@ -165,6 +165,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                                 .putExtra(Intent.EXTRA_TEXT, "${selected.text}\n$key · ${ed.title} (${ed.language})"), null))
                         }) { Text("Share verse") }
                     }
+                    if (panel == "Tools") {
                     Choice("Text size", (16..32 step 2).map { it.toString() }, font.toString()) {
                         font = 16 + it * 2; prefs.edit().putInt("reader-size", font).apply()
                     }
@@ -172,6 +173,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                     Text("Bookmarks in this edition")
                     bookmarks.sorted().forEach { key -> TextButton(onClick = { go(key) }) { Text(key) } }
                 }
+                    }
                 "Verse note" -> if (selected != null) {
                     val key = "note-${ed.id}-${selected.key}"
                     var note by rememberSaveable(key) { mutableStateOf(prefs.getString(key, "") ?: "") }

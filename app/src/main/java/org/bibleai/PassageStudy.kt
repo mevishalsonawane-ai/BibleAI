@@ -1,6 +1,9 @@
 package org.bibleai
 
 import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 
@@ -15,8 +18,21 @@ fun PassageStudy(store: ScriptureStore, edition: Edition, read: (Passage) -> Uni
     var input by rememberSaveable { mutableStateOf("") }
     var submitted by rememberSaveable(edition.id) { mutableStateOf("") }
     Text("Find study passages", style = MaterialTheme.typography.titleLarge)
-    Text("Search ${edition.title} (${edition.language}) with words in that language. Results are verses ranked by matching terms. No model download is required.")
-    OutlinedTextField(input, { input = it }, label = { Text("Question or keywords") })
+    Text("${edition.language} · ${edition.title}", style = MaterialTheme.typography.labelLarge)
+    val topics = when (edition.languageTag) {
+        "mr" -> listOf("प्रीती", "शांती", "विश्वास")
+        "hi" -> listOf("प्रेम", "शान्ति", "विश्वास")
+        "ta" -> listOf("அன்பு", "சமாதானம்", "விசுவாசம்")
+        "te" -> listOf("ప్రేమ", "సమాధానం", "విశ్వాసం")
+        "ml" -> listOf("സ്നേഹം", "സമാധാനം", "വിശ്വാസം")
+        "gu" -> listOf("પ્રેમ", "શાંતિ", "વિશ્વાસ")
+        "kn" -> listOf("ಪ್ರೀತಿ", "ಶಾಂತಿ", "ನಂಬಿಕೆ")
+        else -> listOf("Love", "Peace", "Faith")
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        topics.forEach { topic -> SuggestionChip(onClick = { input = topic; submitted = topic }, label = { Text(topic, fontFamily = contentFont(edition.languageTag)) }) }
+    }
+    OutlinedTextField(input, { input = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Question or keywords") })
     Button(onClick = { submitted = input.trim() }, enabled = studyTerms(input).isNotEmpty()) { Text("Find passages") }
     if (submitted.isNotEmpty()) {
         val result = scriptureResult(edition.id, submitted) { store.study(edition, submitted) }
