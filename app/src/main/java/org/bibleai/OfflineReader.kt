@@ -43,10 +43,10 @@ fun Choice(label: String, options: List<String>, current: String, choose: (Int) 
 }
 
 @Composable
-fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: String) {
+fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: String, linkedEdition: String = "", role: Role = Role.MEMBER) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("bible_preferences", 0) }
-    var editionId by rememberSaveable { mutableStateOf(prefs.getString("edition", null) ?: editions.first().id) }
+    var editionId by rememberSaveable { mutableStateOf(linkedEdition.takeIf { id -> editions.any { it.id == id } } ?: prefs.getString("edition", null) ?: editions.first().id) }
     val ed = editions.firstOrNull { it.id == editionId } ?: editions.first()
     val saved = initial.ifBlank { prefs.getString("position-${ed.id}", "") ?: "" }
     var book by rememberSaveable(ed.id) { mutableStateOf(saved.substringBefore(" ").takeIf { it in ed.books } ?: "GEN") }
@@ -61,6 +61,9 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     var font by remember { mutableIntStateOf(prefs.getInt("reader-size", 20).coerceIn(16,32)) }
     var bookmarks by remember(ed.id) {
         mutableStateOf(prefs.getStringSet("marks-${ed.id}", emptySet()).orEmpty().toSet())
+    }
+    var highlights by remember(ed.id) {
+        mutableStateOf(prefs.getStringSet("highlights-${ed.id}", emptySet()).orEmpty().toSet())
     }
     fun go(key: String) {
         book = key.substringBefore(" ")
@@ -90,7 +93,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         else -> LazyColumn(state = state, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(rows, key = { it.key }) { row ->
                 Surface(shape = MaterialTheme.shapes.medium,
-                    color = if (row == selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
+                    color = if (row == selected) MaterialTheme.colorScheme.primaryContainer else if (row.key in highlights) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface) {
                     Text("${row.verse}   ${row.text}", Modifier.fillMaxWidth().clickable { label = row.verse }.padding(12.dp),
                         fontFamily = FontFamily.Serif, fontSize = font.sp, lineHeight = (font + 8).sp)
                 }
@@ -144,10 +147,20 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 "Tools" -> {
                     if (selected != null) {
                         val key = selected.key
+                        var added by remember(key, ed.id) { mutableStateOf(false) }
+                        if (canPublish(role)) TextButton(enabled = !added, onClick = {
+                            appendReading(prefs, role, ed, selected); added = true
+                        }) { Text(if (added) "Added to service draft" else "Add reading to service") }
                         TextButton(onClick = {
                             bookmarks = if (key in bookmarks) bookmarks - key else bookmarks + key
                             prefs.edit().putStringSet("marks-${ed.id}", bookmarks).apply()
                         }) { Text(if (key in bookmarks) "Remove bookmark" else "Bookmark $key") }
+                        TextButton(onClick = {
+                            highlights = if (key in highlights) highlights - key else highlights + key
+                            prefs.edit().putStringSet("highlights-${ed.id}", highlights).apply()
+                        }) { Text(if (key in highlights) "Remove highlight" else "Highlight verse") }
+                        TextButton(onClick = { panel = "Verse note" }) { Text("Personal note") }
+                        TextButton(onClick = { panel = "Parallel reading" }) { Text("Compare editions") }
                         TextButton(onClick = {
                             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(Intent.EXTRA_TEXT, "${selected.text}\n$key · ${ed.title} (${ed.language})"), null))
@@ -160,7 +173,45 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                     Text("Bookmarks in this edition")
                     bookmarks.sorted().forEach { key -> TextButton(onClick = { go(key) }) { Text(key) } }
                 }
+                "Verse note" -> if (selected != null) {
+                    val key = "note-${ed.id}-${selected.key}"
+                    var note by rememberSaveable(key) { mutableStateOf(prefs.getString(key, "") ?: "") }
+                    OutlinedTextField(note, { note = it }, label = { Text("Note on ${selected.key}") })
+                    Button(onClick = {
+                        prefs.edit().apply { if (note.isBlank()) remove(key) else putString(key, note) }.apply()
+                        panel = ""
+                    }) { Text("Save note") }
+                }
+                "Parallel reading" -> if (selected != null) {
+                    val alternatives = editions.filter { it.id != ed.id }
+                    var index by remember(ed.id) { mutableIntStateOf(0) }
+                    val other = alternatives[index]
+                    val names = alternatives.map { "${it.language} · ${it.canon}" }
+                    Text("${selected.key} · ${ed.language}")
+                    Text(selected.text)
+                    Choice("Compare", names, names[index]) { index = it }
+                    val parallel = scriptureResult(other.id, selected.key) {
+                        store.chapter(other, book, chapter).filter { overlaps(it.verse, selected.verse) }
+                    }
+                    when {
+                        parallel == null -> Text("Opening edition…")
+                        parallel.isFailure -> Text("Edition unavailable")
+                        parallel.getOrThrow().isEmpty() -> Text("This reference is unavailable in this edition.")
+                        else -> parallel.getOrThrow().forEach { Text("${it.verse}  ${it.text}") }
+                    }
+                    Text("References follow each edition’s numbering.")
+                }
                 "Edition credits" -> Text(remember(ed) { store.notice(ed) })
             }
         } })
+}
+
+fun overlaps(first: String, second: String): Boolean {
+    fun bounds(label: String): IntRange {
+        val start = label.substringBefore('-').toInt()
+        return start..label.substringAfter('-', label).toInt()
+    }
+    val a = bounds(first)
+    val b = bounds(second)
+    return a.first <= b.last && b.first <= a.last
 }

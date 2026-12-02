@@ -17,6 +17,6 @@ class PermissionsTest {
     }
 
     @Test fun existingServiceSongResolves() {
-        assertTrue(songs.getValue("Amazing Grace").isNotBlank())
+        assertTrue(songs.getValue("Amazing Grace").original.isNotBlank())
     }
 }

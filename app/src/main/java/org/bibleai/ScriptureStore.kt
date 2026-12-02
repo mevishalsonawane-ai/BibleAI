@@ -60,6 +60,14 @@ class ScriptureStore(private val context: Context) {
     fun search(edition: Edition, query: String) =
         read(edition, "WHERE instr(lower(text),lower(?))>0 ORDER BY rowid LIMIT 50", arrayOf(query.trim()))
 
+    fun study(edition: Edition, question: String): List<Passage> {
+        val terms = studyTerms(question)
+        if (terms.isEmpty()) return emptyList()
+        val score = terms.joinToString(" + ") { "(instr(lower(text),lower(?)) > 0)" }
+        return read(edition, "WHERE ($score) > 0 ORDER BY ($score) DESC, rowid LIMIT 12",
+            (terms + terms).toTypedArray())
+    }
+
     fun notice(edition: Edition): String {
         val html = context.assets.open("scripture/${edition.id}.htm").bufferedReader().use { it.readText() }
         return android.text.Html.fromHtml(html.substringAfter("<hr />"), android.text.Html.FROM_HTML_MODE_COMPACT)

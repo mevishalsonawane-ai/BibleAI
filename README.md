@@ -1,8 +1,8 @@
 # Bible AI for Android
 
-Read installed scripture offline in English, Marathi, Hindi, Tamil, Telugu, Malayalam, Gujarati and Kannada. Choose a book, chapter or verse, search an edition, share passages, change text size and save bookmarks on the device. English includes World English Bible Protestant and Catholic editions. The seven Indian Revised Version editions contain 66 books each. Open **Bible → Tools → Edition credits** for the publisher's notice.
+Read installed scripture offline in English, Marathi, Hindi, Tamil, Telugu, Malayalam, Gujarati and Kannada. Choose a book, chapter or verse, search an edition, share passages, change text size and save bookmarks, highlights and notes on the device. English includes World English Bible Protestant and Catholic editions. The seven Indian Revised Version editions contain 66 books each. Open **Bible → Tools → Edition credits** for the publisher's notice.
 
-The Android app also includes sample worship songs and a device-only church-service and role preview. Private group accounts, synchronization and model-based answers are under development.
+Compare the same reference across editions. Settings includes an optional local daily verse reminder. Study retrieves matching passages and citations offline. The worship library includes line-aligned original and Roman lyrics. The device-only service editor saves drafts, assignments, scripture and song links, and separately published revisions. Private group accounts, synchronization and model-based answers are under development.
 
 ## Build and verify
 
