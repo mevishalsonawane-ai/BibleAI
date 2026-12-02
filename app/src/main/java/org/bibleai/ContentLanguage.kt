@@ -42,7 +42,7 @@ fun ContentLanguageDialog(
                         modifier = Modifier.fillMaxWidth(),
                         selected = selection == edition.languageTag,
                         onClick = { selection = edition.languageTag },
-                        label = { Text(edition.language) },
+                        label = { Text(edition.language, fontFamily = contentFont(edition.languageTag)) },
                     )
                 }
             }

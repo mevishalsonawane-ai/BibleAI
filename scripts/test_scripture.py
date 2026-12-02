@@ -81,6 +81,16 @@ class ImportTests(unittest.TestCase):
                     finally:
                         db.close()
 
+    def test_apk_contains_pinned_fonts_and_licenses(self):
+        manifest = json.loads((ROOT / "scripture/fonts.json").read_text())
+        path = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+        with zipfile.ZipFile(path) as apk:
+            names = {Path(name).name: name for name in apk.namelist() if name.startswith("res/")}
+            for font, entry in manifest.items():
+                with self.subTest(font=font):
+                    self.assertTrue(verified(apk.read(names[f"noto_{font}.ttf"]), entry["fontSha256"]))
+                    self.assertTrue(verified(apk.read(f"assets/font-licenses/noto_{font}.txt"), entry["licenseSha256"]))
+
 
 if __name__ == "__main__":
     unittest.main()

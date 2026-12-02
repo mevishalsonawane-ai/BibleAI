@@ -20,5 +20,5 @@ fun SongLibrary(
     OutlinedTextField(query, updateQuery, label = { Text("Search songs") })
     val results = songs.values.filter { (filter == "all" || it.languageTag == filter) && it.matches(query) }
     if (results.isEmpty()) Text("No songs found.")
-    results.forEach { song -> TextButton(onClick = { openSong(song.title) }) { Text(song.title) } }
+    results.forEach { song -> TextButton(onClick = { openSong(song.title) }) { Text(song.title, fontFamily = contentFont(song.languageTag)) } }
 }

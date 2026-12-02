@@ -26,7 +26,7 @@ fun PassageStudy(store: ScriptureStore, edition: Edition, read: (Passage) -> Uni
             result.getOrThrow().isEmpty() -> Text("No passages matched. Try a word from this edition.")
             else -> result.getOrThrow().forEach { row ->
                 TextButton(onClick = { read(row) }) { Text("${edition.books.getValue(row.book).first} ${row.chapter}:${row.verse}") }
-                Text(row.text)
+                Text(row.text, fontFamily = contentFont(edition.languageTag))
             }
         }
     }

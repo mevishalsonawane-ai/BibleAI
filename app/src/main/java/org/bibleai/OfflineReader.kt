@@ -11,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -83,7 +82,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     }
     Text("${ed.language} · ${ed.title} · ${ed.canon}", style = MaterialTheme.typography.labelMedium)
     Row {
-        TextButton(onClick = { panel = "Navigate" }) { Text("${ed.books.getValue(book).first} $chapter:${selected?.verse ?: label} ▾") }
+        TextButton(onClick = { panel = "Navigate" }) { Text("${ed.books.getValue(book).first} $chapter:${selected?.verse ?: label} ▾", fontFamily = contentFont(ed.languageTag)) }
         TextButton(onClick = { panel = "Search" }) { Text("Search") }
         TextButton(onClick = { panel = "Tools" }) { Text("Tools") }
     }
@@ -95,7 +94,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 Surface(shape = MaterialTheme.shapes.medium,
                     color = if (row == selected) MaterialTheme.colorScheme.primaryContainer else if (row.key in highlights) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface) {
                     Text("${row.verse}   ${row.text}", Modifier.fillMaxWidth().clickable { label = row.verse }.padding(12.dp),
-                        fontFamily = FontFamily.Serif, fontSize = font.sp, lineHeight = (font * 1.55f).sp)
+                        fontFamily = contentFont(ed.languageTag), fontSize = font.sp, lineHeight = (font * 1.55f).sp)
                 }
             }
             item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -144,7 +143,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                                 val hits = matches.getOrThrow()
                                 Text(if (hits.isEmpty()) "No matching verses" else "Showing ${hits.size} results (up to 50)")
                                 hits.forEach { hit ->
-                                    TextButton(onClick = { go(hit.key) }) { Text("${hit.key}  ${hit.text.take(120)}") }
+                                    TextButton(onClick = { go(hit.key) }) { Text("${hit.key}  ${hit.text.take(120)}", fontFamily = contentFont(ed.languageTag)) }
                                 }
                             }
                         }
@@ -194,7 +193,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                     val other = alternatives[index]
                     val names = alternatives.map { "${it.language} · ${it.canon}" }
                     Text("${selected.key} · ${ed.language}")
-                    Text(selected.text)
+                    Text(selected.text, fontFamily = contentFont(ed.languageTag))
                     Choice("Compare", names, names[index]) { index = it }
                     val parallel = scriptureResult(other.id, selected.key) {
                         store.chapter(other, book, chapter).filter { overlaps(it.verse, selected.verse) }
@@ -203,7 +202,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                         parallel == null -> Text("Opening edition…")
                         parallel.isFailure -> Text("Edition unavailable")
                         parallel.getOrThrow().isEmpty() -> Text("This reference is unavailable in this edition.")
-                        else -> parallel.getOrThrow().forEach { Text("${it.verse}  ${it.text}") }
+                        else -> parallel.getOrThrow().forEach { Text("${it.verse}  ${it.text}", fontFamily = contentFont(other.languageTag)) }
                     }
                     Text("References follow each edition’s numbering.")
                 }
