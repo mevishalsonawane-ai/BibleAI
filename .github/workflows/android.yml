@@ -13,6 +13,11 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle lintDebug testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BibleAI-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -33,8 +38,3 @@ jobs:
           name: BibleAI-emulator-diagnostics
           path: build/emulator-diagnostics/
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BibleAI-debug
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
