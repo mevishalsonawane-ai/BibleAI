@@ -108,6 +108,11 @@ fun OfflineGroupsScreen() {
             }
         }
         if (selected == group.group) {
+            val member = ChatMember.local(ledger, group)
+            if (member != null) {
+                Button(onClick = { dialog = "chat" }) { Text("Open group chat") }
+                if (dialog == "chat") GroupChatScreen(group, member, storage.keys, requests.filter { ledger.decision(it)?.kind == MembershipKind.APPROVE }.map { it.value }) { dialog = "" }
+            }
             if (admin) {
                 OutlinedButton(onClick = { show(group) }) { Text("Show invite QR") }
                 if (requests.isEmpty()) Text("Scan an applicant’s request QR to review it.")
