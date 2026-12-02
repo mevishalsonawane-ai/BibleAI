@@ -57,8 +57,10 @@ class ScriptureStore(private val context: Context) {
     fun chapter(edition: Edition, book: String, chapter: Int) =
         read(edition, "WHERE book=? AND chapter=? ORDER BY rowid", arrayOf(book, chapter.toString()))
 
-    fun search(edition: Edition, query: String) =
-        read(edition, "WHERE instr(lower(text),lower(?))>0 ORDER BY rowid LIMIT 50", arrayOf(query.trim()))
+    fun search(edition: Edition, query: String): List<Passage> {
+        val term = scriptureSearchTerm(query) ?: return emptyList()
+        return read(edition, "WHERE instr(lower(text),lower(?))>0 ORDER BY rowid LIMIT 50", arrayOf(term))
+    }
 
     fun study(edition: Edition, question: String): List<Passage> {
         val terms = studyTerms(question)
@@ -75,3 +77,6 @@ class ScriptureStore(private val context: Context) {
             if (edition.id.startsWith("eng")) "" else "\nhttps://creativecommons.org/licenses/by-sa/4.0/"
     }
 }
+
+// Blank queries must not match every verse through SQLite instr(text, '').
+internal fun scriptureSearchTerm(query: String): String? = query.trim().takeIf { it.isNotEmpty() }
