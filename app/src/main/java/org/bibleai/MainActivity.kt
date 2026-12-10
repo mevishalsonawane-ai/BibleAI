@@ -110,7 +110,7 @@ class MainActivity: ComponentActivity(){
      verticalArrangement = Arrangement.spacedBy(8.dp)) {
  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
      if (page !in tabs) TextButton(onClick = ::back) { Text("Back") }
-     Text(if (page == "Home") "Divine Harmony" else if (page == "Scripture") "Bible" else page,
+     Text(if (page == "Home") "Divine Harmony" else if (page == "Scripture") "Bible" else if (page == "AI Study") "Bible study" else page,
          style = MaterialTheme.typography.headlineLarge, fontFamily = FontFamily.Serif,
          modifier = Modifier.weight(1f).padding(vertical = 10.dp))
      if (page == "Home") TextButton(onClick = { open("Settings") }) { Text("Settings") }
@@ -148,7 +148,21 @@ class MainActivity: ComponentActivity(){
          }
      }
  } }
- ElevatedCard(onClick={open("Church Service")},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text("Church service",color=MaterialTheme.colorScheme.primary);Text("Sunday Worship",style=MaterialTheme.typography.titleLarge);Text("Plan activities and assign people")}}
+ Text("Quick access", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
+ listOf(
+     Triple("Songs", "Find songs and display lyrics", R.drawable.nav_songs),
+     Triple("Church Service", "Prepare an order of worship", R.drawable.nav_service),
+     Triple("Reading plans", "Read a little each day", R.drawable.nav_bible),
+     Triple("AI Study", "Find related Bible passages offline", R.drawable.nav_study)
+ ).forEach { (destination, detail, icon) ->
+     ElevatedCard(onClick = { if (destination in tabs) switchTab(destination) else open(destination) },
+         modifier = Modifier.fillMaxWidth()) {
+         ListItem(headlineContent = { Text(if (destination == "AI Study") "Bible study" else destination) },
+             supportingContent = { Text(detail) },
+             leadingContent = { Icon(painterResource(icon), null, Modifier.size(24.dp)) },
+             trailingContent = { Text("›") })
+     }
+ }
  }
  "More" -> listOf(
      Triple("Church Service", "Plan or follow the order of worship", R.drawable.nav_service),
@@ -157,7 +171,7 @@ class MainActivity: ComponentActivity(){
      Triple("Settings", "Language, reading size and reminders", R.drawable.nav_settings)
  ).forEach { (destination, detail, icon) ->
      ElevatedCard(onClick = { open(destination) }, modifier = Modifier.fillMaxWidth()) {
-         ListItem(headlineContent = { Text(destination) }, supportingContent = { Text(detail) },
+         ListItem(headlineContent = { Text(if (destination == "AI Study") "Bible study" else destination) }, supportingContent = { Text(detail) },
              leadingContent = { Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
                  Icon(painterResource(icon), null, Modifier.padding(10.dp).size(22.dp))
              } }, trailingContent = { Text("›") })
