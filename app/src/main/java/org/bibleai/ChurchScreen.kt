@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.EventNote
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -143,7 +143,7 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
     posts.forEach { post ->
         val service = post.kind == "service"
         NavRow(post.title, if (service) "Service order from ${post.author}" else post.body.take(160) + " — ${post.author}",
-            if (service) Icons.Outlined.EventNote else Icons.Outlined.Campaign,
+            if (service) Icons.AutoMirrored.Outlined.EventNote else Icons.Outlined.Campaign,
             trailing = if (group.admin || post.authorId == client.userId) ({
                 TextButton(onClick = { act { client.deletePost(group.id, post.id); reload++ } }) { Text("Delete") }
             }) else null) { if (service) following = post }

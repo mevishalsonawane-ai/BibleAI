@@ -46,7 +46,7 @@ class PersonalSongMigrationTest {
         val legacy = JSONObject().put("Yeshu", JSONObject().put("lyrics", "ये").put("credit", "").put("language", "hi")).toString()
         var n = 0
         val migrated = JSONObject(migratePersonalSongs(legacy, null) { "id${n++}" }!!)
-        assertEquals(setOf("personal-id0"), migrated.keySet())
+        assertEquals(setOf("personal-id0"), migrated.keys().asSequence().toSet())
         assertEquals("Yeshu", migrated.getJSONObject("personal-id0").getString("title"))
         assertNull(migratePersonalSongs(null, "{}") { "x" })
     }
