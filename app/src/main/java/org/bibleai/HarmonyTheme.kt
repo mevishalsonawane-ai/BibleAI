@@ -78,6 +78,7 @@ val HarmonyDark = darkColorScheme(
     outline = Color(0xFF8D93AD), outlineVariant = Color(0xFF3A4263),
 )
 
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private fun noto(weight: Int) = Font(R.font.noto_latin, FontWeight(weight),
     variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
 

@@ -1,0 +1,36 @@
+package org.divineharmony.server
+
+import kotlinx.serialization.Serializable
+
+enum class Role { ADMIN, CONTRIBUTOR, MEMBER }
+enum class Status { PENDING, ACTIVE }
+
+/** Every membership rule in one place. Routes ask the policy; the policy never trusts the client. */
+object Policy {
+    fun canRead(status: Status?) = status == Status.ACTIVE
+    fun canPublish(role: Role?, status: Status?) = status == Status.ACTIVE && (role == Role.ADMIN || role == Role.CONTRIBUTOR)
+    fun canManage(role: Role?, status: Status?) = status == Status.ACTIVE && role == Role.ADMIN
+
+    /** Admins may not remove or demote the last active admin, so a group can never be left unmanaged. */
+    fun keepsAnAdmin(activeAdmins: Int, targetIsActiveAdmin: Boolean, newRole: Role?) =
+        !targetIsActiveAdmin || newRole == Role.ADMIN || activeAdmins > 1
+
+    val postKinds = setOf("announcement", "service")
+    const val MAX_NAME = 80
+    const val MAX_TITLE = 140
+    const val MAX_BODY = 20_000
+}
+
+@Serializable data class RegisterRequest(val name: String)
+@Serializable data class Account(val id: Long, val name: String, val token: String? = null)
+@Serializable data class CreateGroupRequest(val name: String)
+@Serializable data class GroupSummary(val id: Long, val name: String, val role: Role, val status: Status)
+@Serializable data class Invite(val code: String, val expiresAt: Long, val usesLeft: Int)
+@Serializable data class JoinRequest(val code: String)
+@Serializable data class Member(val userId: Long, val name: String, val role: Role, val status: Status)
+@Serializable data class RoleChange(val role: Role)
+@Serializable data class PostRequest(val kind: String, val title: String, val body: String)
+@Serializable data class Post(val id: Long, val kind: String, val title: String, val body: String, val authorId: Long, val author: String, val createdAt: Long)
+@Serializable data class ApiError(val error: String)
+
+class ApiException(val status: Int, message: String) : Exception(message)

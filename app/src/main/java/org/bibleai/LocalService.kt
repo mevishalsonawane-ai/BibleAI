@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,12 +20,12 @@ private val startingService = listOf(ServiceItem("Opening prayer"),
     ServiceItem("Psalm 23:1", target = "Scripture", key = "PSA 23:1", edition = "engwebp"),
     ServiceItem("Amazing Grace", target = "Lyrics", key = "Amazing Grace"))
 
-private fun encode(items: List<ServiceItem>): String = JSONArray().apply {
+internal fun encode(items: List<ServiceItem>): String = JSONArray().apply {
     for (item in items) put(JSONObject().put("title", item.title).put("person", item.person)
         .put("target", item.target).put("key", item.key).put("edition", item.edition))
 }.toString()
 
-private fun loadItems(prefs: SharedPreferences, key: String): List<ServiceItem>? {
+internal fun loadItems(prefs: SharedPreferences, key: String): List<ServiceItem>? {
     val json = prefs.getString(key, null) ?: return null
     val array = JSONArray(json)
     return (0 until array.length()).map {
@@ -47,7 +45,7 @@ fun appendReading(prefs: SharedPreferences, edition: Edition, verse: Passage) {
 fun addSongToDraft(prefs: SharedPreferences, song: WorshipSong) {
     val title = song.title
     val items = loadItems(prefs, "service-draft") ?: startingService
-    prefs.edit().putString("service-draft", encode(items + ServiceItem(title, target = "Lyrics", key = title))).apply()
+    prefs.edit().putString("service-draft", encode(items + ServiceItem(title, target = "Lyrics", key = song.id))).apply()
 }
 
 @Composable
@@ -71,17 +69,11 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
         person = draft.getOrNull(index)?.person.orEmpty()
         sheet = "edit"
     }
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(contentColor = Color.White)) {
-        Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(RoyalBlue, Color(0xFF305D74)))).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Service planner", style = MaterialTheme.typography.headlineSmall)
-            Text("${draft.size} activities · ${if (published == null) "Unpublished" else if (draft != published) "Unpublished edits" else "Published"}",
-                style = MaterialTheme.typography.bodyMedium)
-        }
-    }
+    Text("${draft.size} parts · ${if (published == null) "not shared yet" else if (draft != published) "changes not published" else "published on this phone"}",
+        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { sheet = "activities" }) { Text("Add activity") }
-        OutlinedButton(onClick = { sheet = "outlines" }) { Text("Use outline") }
+        Button(onClick = { sheet = "activities" }) { Text("Add a part") }
+        OutlinedButton(onClick = { sheet = "outlines" }) { Text("Start from an outline") }
     }
     val templatesKey = "service-templates"
     var templates by remember { mutableStateOf(prefs.getStringSet(templatesKey,emptySet()).orEmpty().toSortedSet().toSet()) }
@@ -93,9 +85,10 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
         var step by remember(order) { mutableIntStateOf(prefs.getInt("service-step", 0).coerceIn(order.indices)) }
         if (following) {
             val current = order[step]
-            ElevatedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Published order · ${step + 1} of ${order.size}", color = MaterialTheme.colorScheme.primary)
+            Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.large) {
+                Row(Modifier.height(IntrinsicSize.Min).padding(16.dp)) { LampBar(width = 4.dp)
+                Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Part ${step + 1} of ${order.size}", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelLarge)
                     Text(current.title, style = MaterialTheme.typography.headlineSmall)
                     if (current.person.isNotBlank()) Text(current.person)
                     if (current.target.isNotEmpty()) TextButton(onClick = { open(current) }) {
@@ -108,10 +101,10 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
                             prefs.edit().putInt("service-step", step).apply()
                         }) { Text(if (step == order.lastIndex) "Finish" else "Next") }
                     }
-                    TextButton(onClick = { following = false }) { Text("Close guide") }
-                }
+                    TextButton(onClick = { following = false }) { Text("Close") }
+                }}
             }
-        } else FilledTonalButton(onClick = { following = true }) { Text("Follow published service") }
+        } else FilledTonalButton(onClick = { following = true }) { Text("Follow the service") }
     }
     draft.forEachIndexed { index, item ->
         var menu by remember { mutableStateOf(false) }
@@ -189,7 +182,8 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
         }
         "songs" -> OptionSheet("Choose a song", catalog.values.groupBy { it.languageTag }.mapValues {
             it.value.map { song -> song.title }
-        }, { sheet = "" }) { song -> save(draft + ServiceItem(song, target = "Lyrics", key = song)); sheet = "" }
+        }, { sheet = "" }) { title -> val song = catalog.values.first { it.title == title }
+            save(draft + ServiceItem(song.title, target = "Lyrics", key = song.id)); sheet = "" }
         "passage" -> if (edition != null && english != null) PassagePicker(store, edition, english, "GEN", 1, "1", emptyList(), { sheet = "" }) { key ->
             rangeStart = key
             sheet = "reading-end"

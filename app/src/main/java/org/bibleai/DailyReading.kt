@@ -37,7 +37,7 @@ fun nextReminder(now: ZonedDateTime, minutes: Int): ZonedDateTime {
 }
 
 private fun scheduleReminder(context: Context) {
-    val prefs = context.getSharedPreferences("bible_preferences", 0)
+    val prefs = context.getSharedPreferences(PREFS, 0)
     val alarms = context.getSystemService(AlarmManager::class.java)
     val trigger = PendingIntent.getBroadcast(context, 12, Intent(context, DailyReminderReceiver::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -51,7 +51,7 @@ class DailyReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         scheduleReminder(context)
         if (intent.action != null) return
-        val prefs = context.getSharedPreferences("bible_preferences", 0)
+        val prefs = context.getSharedPreferences(PREFS, 0)
         if (!prefs.getBoolean("reminders", false)) return
         val pending = goAsync()
         executor.execute {
@@ -87,7 +87,7 @@ class DailyReminderReceiver : BroadcastReceiver() {
 @Composable
 fun ReminderSettings() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("bible_preferences", 0) }
+    val prefs = remember { context.getSharedPreferences(PREFS, 0) }
     var enabled by remember { mutableStateOf(prefs.getBoolean("reminders", false)) }
     var minutes by remember { mutableIntStateOf(prefs.getInt("reminder-time", 480)) }
     var denied by remember { mutableStateOf(false) }
@@ -100,13 +100,14 @@ fun ReminderSettings() {
         denied = !granted
         enable(granted)
     }
-    Text("Daily verse reminder", style = MaterialTheme.typography.titleMedium)
-    Text("Uses your default content language and your device’s local time.")
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Text("Send me a verse each day, in my Bible language", modifier = androidx.compose.ui.Modifier.weight(1f))
     Switch(checked = enabled, onCheckedChange = {
         if (it && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         else { denied = false; enable(it) }
     })
+    }
     if (denied) Text("Allow notifications in Android settings to receive reminders.")
     OutlinedButton(onClick = {
         TimePickerDialog(context, { _, h, m ->
@@ -114,5 +115,5 @@ fun ReminderSettings() {
             prefs.edit().putInt("reminder-time", minutes).apply()
             scheduleReminder(context)
         }, minutes / 60, minutes % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
-    }) { Text(String.format(Locale.getDefault(), "Reminder time · %02d:%02d", minutes / 60, minutes % 60)) }
+    }) { Text(String.format(Locale.getDefault(), "At %02d:%02d", minutes / 60, minutes % 60)) }
 }

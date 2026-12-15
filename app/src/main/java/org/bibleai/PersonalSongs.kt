@@ -10,27 +10,52 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import org.json.JSONObject
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val PERSONAL_SONGS = "personal-songs-v1"
+private const val LEGACY_SONGS = "personal-songs-v1"
+const val PERSONAL_SONGS = "personal-songs-v2"
+const val PERSONAL_PREFIX = "personal-"
 
-fun readSongLibrary(prefs: SharedPreferences): Map<String,WorshipSong> {
-    val entries = JSONObject(prefs.getString(PERSONAL_SONGS,"{}") ?: "{}")
-    return songs + entries.keys().asSequence().associateWith { title ->
-        val row = entries.getJSONObject(title)
-        WorshipSong(title,row.optString("alias",title),row.getString("lyrics"),
-            row.optString("roman").takeIf { it.isNotBlank() },row.getString("credit"),row.getString("language"))
-    }
+private fun songFrom(id: String, row: JSONObject) = WorshipSong(row.getString("title"), row.optString("alias", row.getString("title")),
+    row.getString("lyrics"), row.optString("roman").takeIf { it.isNotBlank() }, row.optString("credit"), row.getString("language"), id)
+
+private fun songJson(song: WorshipSong) = JSONObject().put("title", song.title).put("alias", song.alias).put("lyrics", song.original)
+    .put("roman", song.roman.orEmpty()).put("credit", song.credit).put("language", song.languageTag)
+
+/**
+ * Version 1 stored personal songs keyed by title, so a second song with the same title replaced the first.
+ * Version 2 keys each song by a generated id. Migration keeps every v1 song.
+ */
+fun migratePersonalSongs(legacy: String?, current: String?, newId: () -> String): String? {
+    if (legacy == null) return null
+    val out = JSONObject(current ?: "{}")
+    val old = JSONObject(legacy)
+    old.keys().forEach { title -> out.put(PERSONAL_PREFIX + newId(), old.getJSONObject(title).put("title", title)) }
+    return out.toString()
 }
 
-fun savePersonalSong(prefs: SharedPreferences, song: WorshipSong) {
-    require(song.title !in songs)
+fun readSongLibrary(prefs: SharedPreferences): Map<String,WorshipSong> {
+    migratePersonalSongs(prefs.getString(LEGACY_SONGS, null), prefs.getString(PERSONAL_SONGS, null)) { UUID.randomUUID().toString() }
+        ?.let { prefs.edit().putString(PERSONAL_SONGS, it).remove(LEGACY_SONGS).apply() }
     val entries = JSONObject(prefs.getString(PERSONAL_SONGS,"{}") ?: "{}")
-    entries.put(song.title,JSONObject().put("alias",song.alias).put("lyrics",song.original)
-        .put("roman",song.roman.orEmpty()).put("credit",song.credit).put("language",song.languageTag))
+    return songs + entries.keys().asSequence().associateWith { id -> songFrom(id, entries.getJSONObject(id)) }
+}
+
+fun savePersonalSong(prefs: SharedPreferences, song: WorshipSong): WorshipSong {
+    val saved = if (song.personal) song else song.copy(id = PERSONAL_PREFIX + UUID.randomUUID())
+    val entries = JSONObject(prefs.getString(PERSONAL_SONGS,"{}") ?: "{}")
+    entries.put(saved.id, songJson(saved))
     prefs.edit().putString(PERSONAL_SONGS,entries.toString()).apply()
+    return saved
+}
+
+fun deletePersonalSong(prefs: SharedPreferences, id: String) {
+    val entries = JSONObject(prefs.getString(PERSONAL_SONGS,"{}") ?: "{}")
+    entries.remove(id)
+    prefs.edit().putString(PERSONAL_SONGS, entries.toString()).apply()
 }
 
 fun alignedLyrics(original: String, roman: String): Boolean {
@@ -51,13 +76,13 @@ fun PersonalSongEditor(existing: WorshipSong?, catalog: Map<String,WorshipSong>,
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    val duplicate = existing == null && catalog.keys.any { it.equals(title.trim(), ignoreCase=true) }
+    val duplicate = catalog.values.any { it.id != existing?.id && it.title.equals(title.trim(), ignoreCase=true) }
     val aligned = alignedLyrics(original,roman)
     AlertDialog(onDismissRequest=close,title={Text(if(existing==null) "Add your song" else "Edit your song")},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Choice("Language",languages.map { it.language },languages.find { it.languageTag==language }?.language ?: language) { language=languages[it].languageTag }
-            OutlinedTextField(title,{title=it.take(100)},enabled=existing==null,singleLine=true,label={Text("Song title")},isError=duplicate)
-            if(duplicate) Text("A song with this title already exists.")
+            OutlinedTextField(title,{title=it.take(100)},singleLine=true,label={Text("Song title")})
+            if(duplicate) Text("Another song has this title. Both will be kept.", style=MaterialTheme.typography.bodySmall)
             OutlinedTextField(original,{original=it.take(24000)},enabled=!busy,label={Text("Original lyrics")},maxLines=7)
             if(Build.VERSION.SDK_INT>=29 && language!="en") {
                 TextButton(enabled=original.isNotBlank() && roman.isBlank() && !busy,onClick={
@@ -80,7 +105,7 @@ fun PersonalSongEditor(existing: WorshipSong?, catalog: Map<String,WorshipSong>,
             if(!aligned) Text("Match each original line and blank stanza break.")
             OutlinedTextField(credit,{credit=it.take(240)},label={Text("Writer or source (optional)")})
         }
-    }, confirmButton={Button(enabled=!busy && aligned && !duplicate && title.isNotBlank() && original.isNotBlank(),onClick={
-        save(WorshipSong(title.trim(),title.trim(),original.trim(),roman.trim().ifEmpty { null },credit.trim(),language))
+    }, confirmButton={Button(enabled=!busy && aligned && title.isNotBlank() && original.isNotBlank(),onClick={
+        save(WorshipSong(title.trim(),title.trim(),original.trim(),roman.trim().ifEmpty { null },credit.trim(),language,existing?.id ?: ""))
     }){Text("Save song")}}, dismissButton={TextButton(onClick=close){Text("Cancel")}})
 }

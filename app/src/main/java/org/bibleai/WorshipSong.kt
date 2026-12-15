@@ -4,7 +4,10 @@ import java.text.Normalizer
 import java.util.Locale
 
 data class WorshipSong(val title: String, val alias: String, val original: String,
-                      val roman: String?, val credit: String, val languageTag: String) {
+                      val roman: String?, val credit: String, val languageTag: String,
+                      /** Stable key. Bundled songs use their title; personal songs get "personal-<uuid>". */
+                      val id: String = title) {
+    val personal get() = id.startsWith(PERSONAL_PREFIX)
     init {
         require(roman == null || original.lines().size == roman.lines().size)
     }

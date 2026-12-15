@@ -43,13 +43,13 @@ fun WorshipDisplay(song: WorshipSong, mode: String, close: () -> Unit) {
             view.keepScreenOn = true
             onDispose { view.keepScreenOn = previous }
         }
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize(), color = LocalHarmony.current.hero, contentColor = LocalHarmony.current.onHero) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
                 Text(song.title,style=MaterialTheme.typography.titleMedium)
                 Column(Modifier.weight(1f).verticalScroll(key(index){rememberScrollState()}),verticalArrangement=Arrangement.Center) {
-                    Text(slides[index],fontSize=32.sp,lineHeight=46.sp,fontFamily=contentFont(song.languageTag))
+                    Text(slides[index],style=readingStyle(song.languageTag,34))
                 }
-                Text("Slide ${index+1} of ${slides.size}")
+                Text("${index+1} / ${slides.size}", color = LocalHarmony.current.lamp)
                 Row { TextButton(onClick=close){Text("Close")}
                     TextButton(enabled=index>0,onClick={index--}){Text("Previous")}
                     Button(enabled=index<slides.lastIndex,onClick={index++}){Text("Next")}

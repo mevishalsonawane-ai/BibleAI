@@ -1,5 +1,7 @@
 name: Android debug build
 on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: write
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -25,9 +27,7 @@ jobs:
           key: content-${{ hashFiles('scripture/editions.json', 'scripture/fonts.json') }}
       - name: Probe scripture source
         run: curl -sS -o /dev/null -w 'ebible.org status %{http_code}\n' -A 'DivineHarmonyBuild/1.0' https://ebible.org/Scriptures/engwebp_vpl.zip || true
-      - name: Resolved on-device AI runtime
-        run: gradle -q :app:dependencyInsight --dependency litertlm-android --configuration debugRuntimeClasspath | head -20 || true
-      - run: gradle lintDebug testDebugUnitTest assembleDebug --stacktrace
+      - run: gradle :server:test lintDebug testDebugUnitTest assembleDebug --stacktrace
       - run: python3 scripts/test_scripture.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -35,6 +35,7 @@ jobs:
           name: reports
           path: |
             app/build/reports/
+            server/build/reports/
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
@@ -61,3 +62,11 @@ jobs:
           name: emulator-diagnostics
           path: build/emulator-diagnostics/
           if-no-files-found: ignore
+      - name: Publish screenshots to the ci-screens branch
+        if: always() && github.event_name == 'push'
+        run: |
+          [ -d build/emulator-diagnostics ] || exit 0
+          cd build/emulator-diagnostics
+          git init -q && git checkout -q -b ci-screens
+          git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screens for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-screens

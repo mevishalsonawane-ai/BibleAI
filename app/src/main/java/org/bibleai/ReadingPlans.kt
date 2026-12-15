@@ -11,11 +11,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-data class ReadingPlan(val id: String, val title: String, val chapters: List<String>)
+data class ReadingPlan(val id: String, val title: String, val chapters: List<String>, val short: String = title)
 val readingPlans = listOf(
-    ReadingPlan("peace", "Seven days of peace", listOf("PSA 23", "MAT 6", "PHP 4", "PSA 46", "JHN 14", "ISA 40", "ROM 8")),
-    ReadingPlan("jesus", "Walk through Mark", (1..16).map { "MRK $it" }),
-    ReadingPlan("prayer", "A week of prayer", listOf("MAT 6", "PSA 51", "LUK 11", "PSA 63", "JHN 17", "PSA 103", "1TH 5"))
+    ReadingPlan("peace", "Seven days of peace", listOf("PSA 23", "MAT 6", "PHP 4", "PSA 46", "JHN 14", "ISA 40", "ROM 8"), "Peace"),
+    ReadingPlan("jesus", "Walk through Mark", (1..16).map { "MRK $it" }, "Mark"),
+    ReadingPlan("prayer", "A week of prayer", listOf("MAT 6", "PSA 51", "LUK 11", "PSA 63", "JHN 17", "PSA 103", "1TH 5"), "Prayer")
 )
 
 @Composable
@@ -24,22 +24,28 @@ fun ReadingPlans(prefs: SharedPreferences, edition: Edition, open: (String) -> U
     val plan = readingPlans.firstOrNull { it.id == active } ?: readingPlans.first()
     val key = "plan-completed-" + plan.id
     var done by remember(key) { mutableStateOf(prefs.getStringSet(key, emptySet()).orEmpty().intersect(plan.chapters.toSet())) }
-    Choice("Plan",readingPlans.map { it.title },plan.title) { index ->
+    Segments(readingPlans.map { it.short }, readingPlans.indexOf(plan)) { index ->
         active = readingPlans[index].id
         prefs.edit().putString("active-reading-plan",active).apply()
     }
-    Text("${done.size} of ${plan.chapters.size} chapters completed · ${edition.language}")
+    Text(plan.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
+    Text("${done.size} of ${plan.chapters.size} days read", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LinearProgressIndicator(progress = { done.size / plan.chapters.size.toFloat() }, Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        color = LocalHarmony.current.lamp, trackColor = MaterialTheme.colorScheme.surfaceVariant)
     val next = plan.chapters.firstOrNull { it !in done }
-    if (next != null) Button(onClick={open("$next:1")}) { Text("Continue reading") }
-    else Text("Plan complete", style=MaterialTheme.typography.titleMedium)
     plan.chapters.forEachIndexed { index, ref ->
         val title = edition.books[ref.substringBefore(" ")]?.first ?: ref.substringBefore(" ")
-        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick={open("$ref:1")}, modifier=Modifier.weight(1f)) { Text("Day ${index+1} · $title ${ref.substringAfter(" ")}") }
-            Checkbox(checked=ref in done, onCheckedChange={ checked ->
-                done = if(checked) done+ref else done-ref
-                prefs.edit().putStringSet(key,done).apply()
-            }, modifier=Modifier.semantics { contentDescription="Day ${index+1} completed" })
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment=Alignment.CenterVertically) {
+            if (ref == next) LampBar() else Spacer(Modifier.width(3.dp))
+            NavRow("$title ${ref.substringAfter(" ")}", "Day ${index+1}", modifier = Modifier.weight(1f).padding(start = 8.dp),
+                titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = contentFont(edition.languageTag)),
+                trailing = {
+                    Checkbox(checked=ref in done, onCheckedChange={ checked ->
+                        done = if(checked) done+ref else done-ref
+                        prefs.edit().putStringSet(key,done).apply()
+                    }, modifier=Modifier.semantics { contentDescription="Day ${index+1} read" })
+                }) { open("$ref:1") }
         }
     }
+    if (next == null) Text("Plan complete. Choose another plan above.", modifier = Modifier.padding(top = 12.dp))
 }

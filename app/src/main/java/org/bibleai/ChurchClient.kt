@@ -1,0 +1,101 @@
+package org.bibleai
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+
+/** Church groups are the app's only networked feature. Credentials live apart from backed-up reader data. */
+const val CHURCH_PREFS = "church_account"
+
+data class ChurchGroup(val id: Long, val name: String, val role: String, val status: String) {
+    val active get() = status == "ACTIVE"
+    val admin get() = active && role == "ADMIN"
+    val canPublish get() = active && (role == "ADMIN" || role == "CONTRIBUTOR")
+}
+data class ChurchMember(val userId: Long, val name: String, val role: String, val status: String)
+data class ChurchPost(val id: Long, val kind: String, val title: String, val body: String, val authorId: Long, val author: String, val createdAt: Long)
+data class ChurchInvite(val code: String, val expiresAt: Long)
+
+class ChurchException(message: String) : Exception(message)
+
+/** Accepts https anywhere; plain http only for a server on this phone's emulator host or the device itself. */
+fun normalizeServerUrl(input: String): String? {
+    val text = input.trim().trimEnd('/').let { if ("://" in it) it else "https://$it" }
+    val uri = runCatching { URI(text) }.getOrNull() ?: return null
+    val host = uri.host ?: return null
+    return when (uri.scheme) {
+        "https" -> text
+        "http" -> text.takeIf { host == "10.0.2.2" || host == "localhost" || host == "127.0.0.1" }
+        else -> null
+    }
+}
+
+class ChurchClient(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences(CHURCH_PREFS, 0)
+    val server: String? get() = prefs.getString("server", null)
+    val name: String? get() = prefs.getString("name", null)
+    val userId: Long get() = prefs.getLong("user", -1)
+    val signedIn get() = server != null && prefs.getString("token", null) != null
+
+    private fun parseError(code: Int, body: String) = ChurchException(
+        runCatching { JSONObject(body).getString("error") }.getOrNull() ?: when (code) {
+            401 -> "This phone is no longer signed in to your church."
+            403 -> "You don’t have permission to do that."
+            404 -> "Not found on the church server."
+            else -> "The church server returned an error ($code)."
+        })
+
+    private suspend fun call(method: String, path: String, body: JSONObject? = null, base: String? = server, token: String? = prefs.getString("token", null)): String =
+        withContext(Dispatchers.IO) {
+            val root = base ?: throw ChurchException("Connect to your church first.")
+            val connection = (URL(root + path).openConnection() as HttpURLConnection).apply {
+                requestMethod = method; connectTimeout = 15_000; readTimeout = 20_000
+                setRequestProperty("Accept", "application/json")
+                if (token != null) setRequestProperty("Authorization", "Bearer $token")
+                if (body != null) { doOutput = true; setRequestProperty("Content-Type", "application/json; charset=utf-8") }
+            }
+            try {
+                if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray()) }
+                val code = connection.responseCode
+                val text = (if (code < 400) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code >= 400) throw parseError(code, text)
+                text
+            } catch (e: IOException) {
+                throw ChurchException("Could not reach the church server. Check the address and your internet connection.")
+            } finally { connection.disconnect() }
+        }
+
+    suspend fun connect(serverInput: String, displayName: String) {
+        val base = normalizeServerUrl(serverInput) ?: throw ChurchException("Enter the https:// address your church gave you.")
+        val account = JSONObject(call("POST", "/v1/users", JSONObject().put("name", displayName.trim()), base = base, token = null))
+        prefs.edit().putString("server", base).putString("token", account.getString("token"))
+            .putLong("user", account.getLong("id")).putString("name", account.getString("name")).apply()
+    }
+
+    fun signOut() = prefs.edit().clear().apply()
+
+    suspend fun groups(): List<ChurchGroup> = JSONArray(call("GET", "/v1/groups")).objects().map(::group)
+    suspend fun createGroup(name: String) = group(JSONObject(call("POST", "/v1/groups", JSONObject().put("name", name.trim()))))
+    suspend fun join(code: String) = group(JSONObject(call("POST", "/v1/join", JSONObject().put("code", code.trim()))))
+    suspend fun invite(group: Long) = JSONObject(call("POST", "/v1/groups/$group/invites")).let { ChurchInvite(it.getString("code"), it.getLong("expiresAt")) }
+    suspend fun members(group: Long) = JSONArray(call("GET", "/v1/groups/$group/members")).objects().map {
+        ChurchMember(it.getLong("userId"), it.getString("name"), it.getString("role"), it.getString("status")) }
+    suspend fun approve(group: Long, user: Long) { call("POST", "/v1/groups/$group/members/$user/approve") }
+    suspend fun setRole(group: Long, user: Long, role: String) { call("PUT", "/v1/groups/$group/members/$user/role", JSONObject().put("role", role)) }
+    suspend fun remove(group: Long, user: Long) { call("DELETE", "/v1/groups/$group/members/$user") }
+    suspend fun posts(group: Long) = JSONArray(call("GET", "/v1/groups/$group/posts")).objects().map {
+        ChurchPost(it.getLong("id"), it.getString("kind"), it.getString("title"), it.getString("body"), it.getLong("authorId"), it.getString("author"), it.getLong("createdAt")) }
+    suspend fun publish(group: Long, kind: String, title: String, body: String) {
+        call("POST", "/v1/groups/$group/posts", JSONObject().put("kind", kind).put("title", title).put("body", body))
+    }
+    suspend fun deletePost(group: Long, post: Long) { call("DELETE", "/v1/groups/$group/posts/$post") }
+
+    private fun group(o: JSONObject) = ChurchGroup(o.getLong("id"), o.getString("name"), o.getString("role"), o.getString("status"))
+    private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
+}
