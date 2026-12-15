@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">Divine Harmony</string>
     <color name="harmony_indigo">#1C2B5A</color>
+    <!-- Launcher icon background, matched to the logo artwork. -->
+    <color name="harmony_navy">#081A46</color>
     <style name="HarmonyLaunch" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/harmony_indigo</item>
         <item name="android:colorAccent">#C98A2B</item>
