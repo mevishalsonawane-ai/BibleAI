@@ -23,8 +23,8 @@ import java.util.Date
 @Composable
 fun ChurchScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, store: ScriptureStore, edition: Edition?,
                  editions: List<Edition>, open: (String, String, String) -> Unit) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    Segments(listOf("Service plan", "My church"), tab, Modifier.padding(bottom = 16.dp)) { tab = it }
+    var tab by rememberSaveable { mutableIntStateOf(prefs.getInt("church-tab", 0).coerceIn(0, 1)) }
+    Segments(listOf("Service plan", "My church"), tab, Modifier.padding(bottom = 16.dp)) { tab = it; prefs.edit().putInt("church-tab", it).apply() }
     if (tab == 0) LocalService(prefs, catalog, store, edition, editions.firstOrNull()) { item ->
         open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition)
     } else ChurchGroups(prefs) { item -> open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition) }
