@@ -137,7 +137,7 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
         if (group.canPublish) {
             Button(onClick = { composing = "announcement" }) { Text("Announce") }
             OutlinedButton(onClick = { composing = "event" }) { Text("Add an event") }
-            val draft = loadItems(prefs, "service-published") ?: loadItems(prefs, "service-draft")
+            val draft = loadItems(prefs, "service-published") ?: loadItems(prefs, "service-draft") ?: startingService
             OutlinedButton(enabled = draft != null && !busy.running, onClick = { act {
                 client.publish(group.id, "service", "Order of service · " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()), encode(draft!!))
                 reload++

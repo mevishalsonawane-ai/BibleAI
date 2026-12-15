@@ -3,15 +3,24 @@
 A Bible and worship app for Indian churches. It works offline in English, Marathi, Hindi, Tamil,
 Telugu, Malayalam, Gujarati and Kannada.
 
-* **Today**: the day's verse in your language, where you stopped reading, your reading plan and the service.
+* **Today**: the day's verse in your language (66-verse rotation), shareable as an image card; your reading streak;
+  your church's next event or latest news; where you stopped reading; your plan, memory verses and prayer list.
+* **Home-screen widget**: today's verse in your language; tap to open the chapter.
 * **Bible**: nine complete Bibles: the World English Bible (Protestant and Catholic) and the Indian Revised Version in seven languages.
-  Go to any passage by name or by typing a reference like `योहान ३:१६`. Search, highlight, bookmark, write notes,
-  compare Bibles side by side, listen with an offline voice, and practise verses from memory.
+  Go to any passage by name or by typing a reference like `योहान ३:१६`. Search, highlight in four colours, bookmark,
+  write notes, compare Bibles side by side, listen with an offline voice, share a verse as text or as an image card.
+* **My notes**: every note, highlight and bookmark across all nine Bibles, searchable, with notes exportable as text.
+* **Reading plans**: from a seven-day plan up to the whole Bible in a year, the New Testament in 90 days,
+  the Gospels in 40 days, and Psalms or Proverbs in a month.
+* **Memory verses**: spaced review (1, 2, 4, 8, 16 days) with first-letter hints in every script.
+* **Prayer journal**: requests, who they're for, how often you prayed, and how they were answered.
 * **Songs**: line-aligned original and Roman lyrics, full-screen presentation, and your own songs with Roman suggestions.
-* **Study**: finds the passages that answer a question in any of the eight languages. With an optional on-device
+* **Study**: 35 topics for life's situations (anxiety, exams, marriage, grief…), and a question box that finds the
+  passages in any of the eight languages. With an optional on-device
   model it also writes a short answer that cites those passages and flags any citation it didn't retrieve.
 * **Church**: plan the order of service (readings, songs, who leads each part) and follow it step by step.
-  Optionally join your church's private group to receive announcements and the published service.
+  Optionally join your church's private group for announcements, events (add them to your calendar), shared prayer
+  requests, and the published service.
 * **Settings**: language, light or dark appearance, text size, a daily verse reminder, the study model, and
   backup: *Save a copy* and *Restore from a copy*, as well as Android's own backup.
 

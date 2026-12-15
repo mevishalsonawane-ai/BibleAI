@@ -18,7 +18,7 @@ import org.json.JSONObject
 data class ServiceItem(val title: String, val person: String = "", val target: String = "",
                        val key: String = "", val edition: String = "")
 
-private val startingService = listOf(ServiceItem("Opening prayer"),
+internal val startingService = listOf(ServiceItem("Opening prayer"),
     ServiceItem("Psalm 23:1", target = "Scripture", key = "PSA 23:1", edition = "engwebp"),
     ServiceItem("Amazing Grace", target = "Lyrics", key = "Amazing Grace"))
 
