@@ -17,8 +17,10 @@ import kotlinx.coroutines.withContext
 fun VerseCardSheet(text: String, reference: String, editionLabel: String, languageTag: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var style by remember { mutableStateOf(CardStyle.INDIGO) }
-    val bitmap by produceState<android.graphics.Bitmap?>(null, style, text) {
-        value = withContext(Dispatchers.Default) { runCatching { VerseImage.render(context, text, reference, editionLabel, languageTag, style) }.getOrNull() }
+    var bitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(style, text) {
+        bitmap = null
+        bitmap = withContext(Dispatchers.Default) { runCatching { VerseImage.render(context, text, reference, editionLabel, languageTag, style) }.getOrNull() }
     }
     Sheet("Share as an image", onDismiss) {
         Box(Modifier.fillMaxWidth().aspectRatio(1080f / 1350f).clip(MaterialTheme.shapes.large)) {
