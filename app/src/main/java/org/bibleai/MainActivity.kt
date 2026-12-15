@@ -37,6 +37,12 @@ class MainActivity : ComponentActivity() {
         val start = Launch.from(intent)
         setContent { DivineHarmonyApp(start) }
     }
+
+    /** A notification or widget tap while the app is open: start over at the linked verse. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == DAILY_LINK) { setIntent(intent); recreate() }
+    }
 }
 
 /** What the app was opened for: a notification's verse, or (for automated screenshots) a screen. */
@@ -88,6 +94,7 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
     var songCatalog by remember(dataVersion) { mutableStateOf(readSongLibrary(prefs)) }
 
     LaunchedEffect(editions) { if (editions.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { store.pruneOutdated() } } }
+    LaunchedEffect(language) { if (language != null) VerseWidget.refresh(context) }
 
     var route by rememberSaveable { mutableStateOf(launch.route) }
     var stack by rememberSaveable { mutableStateOf(if (launch.route == Route.TODAY) listOf<String>() else listOf(Route.TODAY)) }

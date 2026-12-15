@@ -67,6 +67,24 @@ class ServerTest {
         assertEquals(listOf("Choir practice"), posts.map { it.title })
     }
 
+    @Test fun membersMayAskForPrayerButNotPublishEvents() = testApplication {
+        val client = api()
+        val pastor = client.register("Pastor"); val member = client.register("Meera"); val waiting = client.register("Sam")
+        val group: GroupSummary = client.send("POST", "/v1/groups", pastor.token, CreateGroupRequest("Grace")).body()
+        val code = client.send("POST", "/v1/groups/${group.id}/invites", pastor.token).body<Invite>().code
+        client.send("POST", "/v1/join", member.token, JoinRequest(code)); client.send("POST", "/v1/join", waiting.token, JoinRequest(code))
+        client.send("POST", "/v1/groups/${group.id}/members/${member.id}/approve", pastor.token)
+        val prayer = PostRequest("prayer", "My mother's surgery", "Thursday morning")
+        assertEquals(HttpStatusCode.Created, client.send("POST", "/v1/groups/${group.id}/posts", member.token, prayer).status)
+        assertEquals(HttpStatusCode.Forbidden, client.send("POST", "/v1/groups/${group.id}/posts", waiting.token, prayer).status)
+        assertEquals(HttpStatusCode.Forbidden, client.send("POST", "/v1/groups/${group.id}/posts", member.token, PostRequest("event", "Picnic", "{}")).status)
+        assertEquals(HttpStatusCode.Created, client.send("POST", "/v1/groups/${group.id}/posts", pastor.token, PostRequest("event", "Picnic", "{}")).status)
+        assertEquals(HttpStatusCode.BadRequest, client.send("POST", "/v1/groups/${group.id}/posts", pastor.token, PostRequest("chat", "Hi", "")).status)
+        // Members can withdraw their own prayer request.
+        val mine = client.send("GET", "/v1/groups/${group.id}/posts", member.token).body<List<Post>>().first { it.kind == "prayer" }
+        assertEquals(HttpStatusCode.NoContent, client.send("DELETE", "/v1/groups/${group.id}/posts/${mine.id}", member.token).status)
+    }
+
     @Test fun theLastAdminCannotLeaveOrBeDemoted() = testApplication {
         val client = api()
         val pastor = client.register("Pastor")

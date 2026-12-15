@@ -48,6 +48,28 @@ shot() { # $1 name, $2 route, $3 optional panel to show
   adb exec-out screencap -p > "$out/$1.png"
 }
 
+# Church group: seed a real server (started by CI on the host) and sign the app in as its pastor.
+church() {
+  curl -sf http://localhost:8080/health >/dev/null || { echo "No church server; skipping church screens"; return 1; }
+  api() { curl -sf -X "$1" "http://localhost:8080$2" -H 'Content-Type: application/json' ${TOKEN:+-H "Authorization: Bearer $TOKEN"} ${3:+-d "$3"}; }
+  json() { python3 -c "import json,sys; print(json.load(sys.stdin)$1)"; }
+  local pastor; pastor=$(api POST /v1/users '{"name":"Pastor Thomas"}')
+  TOKEN=$(echo "$pastor" | json '["token"]'); local uid; uid=$(echo "$pastor" | json '["id"]')
+  local gid; gid=$(api POST /v1/groups '{"name":"St. Mark’s Church, Pune"}' | json '["id"]')
+  local soon=$(( ($(date +%s) + 3*86400) * 1000 ))
+  api POST /v1/groups/$gid/posts "{\"kind\":\"prayer\",\"title\":\"Healing for Uncle Joseph\",\"body\":\"Surgery on Thursday\"}" >/dev/null
+  api POST /v1/groups/$gid/posts '{"kind":"announcement","title":"Choir practice moves to Saturday","body":"6 pm in the church hall. New members welcome."}' >/dev/null
+  api POST /v1/groups/$gid/posts "{\"kind\":\"event\",\"title\":\"Christmas carol service\",\"body\":\"{\\\"when\\\":$soon,\\\"place\\\":\\\"Main church\\\",\\\"details\\\":\\\"Bring a candle\\\"}\"}" >/dev/null
+  # A second person waiting for approval, so the admin view shows a request.
+  local asha; asha=$(TOKEN= api POST /v1/users '{"name":"Asha Kulkarni"}' | json '["token"]')
+  local code; code=$(api POST /v1/groups/$gid/invites | json '["code"]')
+  TOKEN=$asha api POST /v1/join "{\"code\":\"$code\"}" >/dev/null
+  printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<string name="server">http://10.0.2.2:8080</string>\n<string name="token">%s</string>\n<long name="user" value="%s" />\n<string name="name">Pastor Thomas</string>\n<long name="posts-group" value="%s" />\n</map>\n' "$TOKEN" "$uid" "$gid" > /tmp/c.xml
+  adb push /tmp/c.xml /data/local/tmp/c.xml >/dev/null; adb shell chmod 644 /data/local/tmp/c.xml
+  adb shell am force-stop $pkg
+  adb shell run-as $pkg sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/c.xml shared_prefs/church_account.xml'"
+}
+
 tap_desc() { # taps the element whose content-desc is $1
   adb shell uiautomator dump /sdcard/w.xml >/dev/null && adb pull /sdcard/w.xml /tmp/w.xml >/dev/null
   local b; b=$(grep -o "content-desc=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" /tmp/w.xml | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' || true)
@@ -63,6 +85,11 @@ prefs hi LIGHT;  shot hi-today today; shot hi-bible bible
 shot hi-verse-card today card
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
 prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; shot en-church-groups-dark church
+if church; then
+  prefs en LIGHT '<int name="church-tab" value="1" />'
+  shot en-church-live church; sleep 3; adb exec-out screencap -p > "$out/en-church-live.png"
+  shot en-today-church today; sleep 3; adb exec-out screencap -p > "$out/en-today-church.png"
+fi
 
 adb logcat -d -b crash > "$out/crashes.txt"
 if grep -q "Process: $pkg" "$out/crashes.txt"; then

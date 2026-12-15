@@ -9,6 +9,8 @@ import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Church
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.VolunteerActivism
@@ -79,6 +81,20 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
         Spacer(Modifier.width(8.dp))
         Text(if (streak == 1) "You read today. Come back tomorrow to start a streak." else "$streak days of reading in a row",
             style = MaterialTheme.typography.titleMedium)
+    }
+
+    val church = remember { ChurchClient(context) }
+    val now = remember { System.currentTimeMillis() }
+    var news by remember { mutableStateOf(churchHighlight(church.cachedPosts(), now)) }
+    LaunchedEffect(Unit) {
+        if (church.signedIn && church.cachedGroup > 0) runCatching { church.posts(church.cachedGroup) }.onSuccess { news = churchHighlight(it, now) }
+    }
+    news?.let { post ->
+        SectionTitle("From your church")
+        val event = if (post.kind == "event") decodeEvent(post.body) else null
+        NavRow(post.title, if (event != null) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            .format(java.util.Date(event.startsAt)) + (if (event.place.isNotBlank()) " · ${event.place}" else "") else post.body.take(120),
+            if (event != null) Icons.Outlined.Event else Icons.Outlined.Campaign) { openRoute(Route.CHURCH) }
     }
 
     SectionTitle("Pick up where you left off")

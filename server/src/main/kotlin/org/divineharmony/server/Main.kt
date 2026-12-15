@@ -121,9 +121,10 @@ fun Application.divineHarmony(store: Store) {
                 post("/posts") {
                     val me = call.account(); val g = call.longParam("group")
                     val (role, status) = call.member(g, me.id)
-                    if (!Policy.canPublish(role, status)) throw ApiException(403, "Only admins and contributors can publish.")
                     val body = call.receive<PostRequest>()
                     if (body.kind !in Policy.postKinds) throw ApiException(400, "Unknown kind of post.")
+                    if (!Policy.canPost(body.kind, role, status)) throw ApiException(403,
+                        if (Policy.canRead(status)) "Only admins and contributors can publish this." else "An admin has not approved you yet.")
                     if (body.body.length > Policy.MAX_BODY) throw ApiException(400, "This post is too long.")
                     call.respond(HttpStatusCode.Created, store.addPost(g, me.id,
                         body.copy(title = clean(body.title, Policy.MAX_TITLE, "Title"), body = body.body.trim())))
@@ -132,7 +133,7 @@ fun Application.divineHarmony(store: Store) {
                     val me = call.account(); val g = call.longParam("group"); val postId = call.longParam("post")
                     val (role, status) = call.member(g, me.id)
                     val post = store.post(g, postId) ?: throw ApiException(404, "Not found.")
-                    if (!(Policy.canManage(role, status) || (post.authorId == me.id && Policy.canPublish(role, status))))
+                    if (!(Policy.canManage(role, status) || (post.authorId == me.id && Policy.canRead(status))))
                         throw ApiException(403, "Only the author or an admin can delete this.")
                     store.deletePost(postId)
                     call.respond(HttpStatusCode.NoContent)

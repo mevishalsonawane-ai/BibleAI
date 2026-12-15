@@ -22,6 +22,30 @@ data class ChurchMember(val userId: Long, val name: String, val role: String, va
 data class ChurchPost(val id: Long, val kind: String, val title: String, val body: String, val authorId: Long, val author: String, val createdAt: Long)
 data class ChurchInvite(val code: String, val expiresAt: Long)
 
+/** Event posts carry their details as JSON in the post body. */
+data class ChurchEvent(val startsAt: Long, val place: String, val details: String)
+
+fun encodeEvent(e: ChurchEvent): String = JSONObject().put("when", e.startsAt).put("place", e.place).put("details", e.details).toString()
+fun decodeEvent(body: String): ChurchEvent? = runCatching {
+    JSONObject(body).let { ChurchEvent(it.getLong("when"), it.optString("place"), it.optString("details")) }
+}.getOrNull()
+
+fun encodePosts(posts: List<ChurchPost>): String = JSONArray().apply {
+    posts.forEach { put(JSONObject().put("id", it.id).put("kind", it.kind).put("title", it.title).put("body", it.body)
+        .put("authorId", it.authorId).put("author", it.author).put("createdAt", it.createdAt)) }
+}.toString()
+
+fun decodePosts(json: String?): List<ChurchPost> = if (json.isNullOrBlank()) emptyList() else JSONArray(json).let { a ->
+    (0 until a.length()).map { a.getJSONObject(it) }.map {
+        ChurchPost(it.getLong("id"), it.getString("kind"), it.getString("title"), it.getString("body"), it.getLong("authorId"), it.getString("author"), it.getLong("createdAt")) }
+}
+
+/** What Today shows from the church: the next upcoming event, else the newest announcement. */
+fun churchHighlight(posts: List<ChurchPost>, now: Long): ChurchPost? =
+    posts.filter { it.kind == "event" }.mapNotNull { p -> decodeEvent(p.body)?.let { p to it } }
+        .filter { it.second.startsAt >= now - 3 * 3_600_000L }.minByOrNull { it.second.startsAt }?.first
+        ?: posts.filter { it.kind == "announcement" }.maxByOrNull { it.createdAt }
+
 class ChurchException(message: String) : Exception(message)
 
 /** Accepts https anywhere; plain http only for a server on this phone's emulator host or the device itself. */
@@ -89,8 +113,15 @@ class ChurchClient(context: Context) {
     suspend fun approve(group: Long, user: Long) { call("POST", "/v1/groups/$group/members/$user/approve") }
     suspend fun setRole(group: Long, user: Long, role: String) { call("PUT", "/v1/groups/$group/members/$user/role", JSONObject().put("role", role)) }
     suspend fun remove(group: Long, user: Long) { call("DELETE", "/v1/groups/$group/members/$user") }
-    suspend fun posts(group: Long) = JSONArray(call("GET", "/v1/groups/$group/posts")).objects().map {
-        ChurchPost(it.getLong("id"), it.getString("kind"), it.getString("title"), it.getString("body"), it.getLong("authorId"), it.getString("author"), it.getLong("createdAt")) }
+    suspend fun posts(group: Long): List<ChurchPost> {
+        val text = call("GET", "/v1/groups/$group/posts")
+        val list = decodePosts(text)
+        prefs.edit().putString("posts-cache", encodePosts(list)).putLong("posts-group", group).apply()
+        return list
+    }
+    /** Last fetched posts, for showing church news offline. */
+    fun cachedPosts(): List<ChurchPost> = runCatching { decodePosts(prefs.getString("posts-cache", null)) }.getOrDefault(emptyList())
+    val cachedGroup: Long get() = prefs.getLong("posts-group", -1)
     suspend fun publish(group: Long, kind: String, title: String, body: String) {
         call("POST", "/v1/groups/$group/posts", JSONObject().put("kind", kind).put("title", title).put("body", body))
     }

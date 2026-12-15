@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">Divine Harmony</string>
+    <string name="widget_description">Today’s verse in your language</string>
+    <string name="widget_loading">Opening today’s verse…</string>
     <color name="harmony_indigo">#1C2B5A</color>
     <!-- Launcher icon background, matched to the logo artwork. -->
     <color name="harmony_navy">#081A46</color>

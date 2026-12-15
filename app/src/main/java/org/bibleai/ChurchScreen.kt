@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.*
@@ -117,6 +119,7 @@ private fun JoinOrCreate(client: ChurchClient, busy: Busy, act: (suspend () -> U
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, group: ChurchGroup, busy: Busy,
                               act: (suspend () -> Unit) -> Any, openItem: (ServiceItem) -> Unit) {
@@ -125,28 +128,71 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
     var members by remember(group.id) { mutableStateOf<List<ChurchMember>>(emptyList()) }
     var reload by remember { mutableIntStateOf(0) }
     var invite by remember(group.id) { mutableStateOf<ChurchInvite?>(null) }
-    var composing by rememberSaveable { mutableStateOf(false) }
+    var composing by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewing by remember { mutableStateOf<ChurchPost?>(null) }
     var following by remember { mutableStateOf<ChurchPost?>(null) }
     LaunchedEffect(group.id, reload) { act { posts = client.posts(group.id); members = client.members(group.id) } }
 
-    if (group.canPublish) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
-        Button(onClick = { composing = true }) { Text("Post an announcement") }
-        val draft = loadItems(prefs, "service-published") ?: loadItems(prefs, "service-draft")
-        OutlinedButton(enabled = draft != null && !busy.running, onClick = { act {
-            client.publish(group.id, "service", "Order of service · " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()), encode(draft!!))
-            reload++
-        } }) { Text("Share service plan") }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
+        if (group.canPublish) {
+            Button(onClick = { composing = "announcement" }) { Text("Announce") }
+            OutlinedButton(onClick = { composing = "event" }) { Text("Add an event") }
+            val draft = loadItems(prefs, "service-published") ?: loadItems(prefs, "service-draft")
+            OutlinedButton(enabled = draft != null && !busy.running, onClick = { act {
+                client.publish(group.id, "service", "Order of service · " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()), encode(draft!!))
+                reload++
+            } }) { Text("Share service plan") }
+        }
+        OutlinedButton(onClick = { composing = "prayer" }) { Text("Ask for prayer") }
     }
 
     SectionTitle("From your church")
     if (posts.isEmpty() && !busy.running) Text("Nothing posted yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val praying = remember { mutableStateOf(prefs.getStringSet("praying-posts", emptySet()).orEmpty()) }
     posts.forEach { post ->
-        val service = post.kind == "service"
-        NavRow(post.title, if (service) "Service order from ${post.author}" else post.body.take(160) + " — ${post.author}",
-            if (service) Icons.AutoMirrored.Outlined.EventNote else Icons.Outlined.Campaign,
+        val event = if (post.kind == "event") decodeEvent(post.body) else null
+        val detail = when (post.kind) {
+            "service" -> "Service order from ${post.author}"
+            "event" -> listOfNotNull(event?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it.startsAt)) },
+                event?.place?.takeIf { it.isNotBlank() }).joinToString(" · ")
+            "prayer" -> "Prayer request from ${post.author}" + if ("${post.id}" in praying.value) " · you are praying" else ""
+            else -> post.body.take(160) + " — ${post.author}"
+        }
+        NavRow(post.title, detail, when (post.kind) {
+            "service" -> Icons.AutoMirrored.Outlined.EventNote; "event" -> Icons.Outlined.Event
+            "prayer" -> Icons.Outlined.VolunteerActivism; else -> Icons.Outlined.Campaign },
             trailing = if (group.admin || post.authorId == client.userId) ({
                 TextButton(onClick = { act { client.deletePost(group.id, post.id); reload++ } }) { Text("Delete") }
-            }) else null) { if (service) following = post }
+            }) else null) { if (post.kind == "service") following = post else viewing = post }
+    }
+
+    viewing?.let { post ->
+        val event = if (post.kind == "event") decodeEvent(post.body) else null
+        Sheet(post.title, { viewing = null }) {
+            if (event != null) {
+                Text(DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.SHORT).format(Date(event.startsAt)), style = MaterialTheme.typography.titleMedium)
+                if (event.place.isNotBlank()) Text(event.place, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (event.details.isNotBlank()) Text(event.details, modifier = Modifier.padding(top = 8.dp))
+                Button(modifier = Modifier.padding(top = 12.dp), onClick = {
+                    val insert = Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
+                        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.startsAt)
+                        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, event.startsAt + 2 * 3_600_000L)
+                        .putExtra(android.provider.CalendarContract.Events.TITLE, post.title)
+                        .putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION, event.place)
+                        .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, "${group.name}\n${event.details}".trim())
+                    runCatching { context.startActivity(insert) }
+                }) { Text("Add to my calendar") }
+            } else Text(post.body.ifBlank { " " }, style = MaterialTheme.typography.bodyLarge)
+            Text("Posted by ${post.author} · ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(post.createdAt))}",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            if (post.kind == "prayer") {
+                val mine = "${post.id}" in praying.value
+                FilledTonalButton(enabled = !mine, modifier = Modifier.padding(top = 8.dp), onClick = {
+                    praying.value = praying.value + "${post.id}"
+                    prefs.edit().putStringSet("praying-posts", praying.value).apply()
+                }) { Text(if (mine) "You are praying for this" else "I will pray") }
+            }
+        }
     }
 
     following?.let { post ->
@@ -208,18 +254,44 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
         Text("Leave ${group.name}")
     }
 
-    if (composing) {
-        var title by rememberSaveable { mutableStateOf("") }
-        var body by rememberSaveable { mutableStateOf("") }
-        Sheet("Post an announcement", { composing = false }) {
-            OutlinedTextField(title, { title = it.take(140) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Title") })
-            OutlinedTextField(body, { body = it.take(4000) }, Modifier.fillMaxWidth().heightIn(min = 140.dp), label = { Text("Message") })
+    composing?.let { kind ->
+        var title by rememberSaveable(kind) { mutableStateOf("") }
+        var body by rememberSaveable(kind) { mutableStateOf("") }
+        var place by rememberSaveable(kind) { mutableStateOf("") }
+        var startsAt by rememberSaveable(kind) { mutableLongStateOf(nextSunday10am()) }
+        val heading = when (kind) { "event" -> "Add an event"; "prayer" -> "Ask for prayer"; else -> "Post an announcement" }
+        Sheet(heading, { composing = null }) {
+            OutlinedTextField(title, { title = it.take(140) }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(when (kind) { "event" -> "Event name"; "prayer" -> "What should we pray for?"; else -> "Title" }) })
+            if (kind == "event") {
+                val cal = java.util.Calendar.getInstance().apply { timeInMillis = startsAt }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        android.app.DatePickerDialog(context, { _, y, m, d -> startsAt = cal.apply { set(y, m, d) }.timeInMillis },
+                            cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH)).show()
+                    }) { Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(startsAt))) }
+                    OutlinedButton(onClick = {
+                        android.app.TimePickerDialog(context, { _, h, min -> startsAt = cal.apply { set(java.util.Calendar.HOUR_OF_DAY, h); set(java.util.Calendar.MINUTE, min) }.timeInMillis },
+                            cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(context)).show()
+                    }) { Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(startsAt))) }
+                }
+                OutlinedTextField(place, { place = it.take(140) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Place (optional)") })
+            }
+            OutlinedTextField(body, { body = it.take(4000) }, Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                label = { Text(if (kind == "prayer") "Details (optional)" else "Message") })
+            if (kind == "prayer") Text("Everyone in ${group.name} will see this.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(enabled = title.isNotBlank() && !busy.running, onClick = { act {
-                client.publish(group.id, "announcement", title, body); composing = false; reload++
-            } }) { Text("Post to ${group.name}") }
+                client.publish(group.id, kind, title, if (kind == "event") encodeEvent(ChurchEvent(startsAt, place.trim(), body.trim())) else body)
+                composing = null; reload++
+            } }) { Text(when (kind) { "event" -> "Add event"; "prayer" -> "Ask ${group.name} to pray"; else -> "Post to ${group.name}" }) }
         }
     }
 }
+
+fun nextSunday10am(now: java.util.Calendar = java.util.Calendar.getInstance()): Long = (now.clone() as java.util.Calendar).apply {
+    add(java.util.Calendar.DAY_OF_YEAR, ((java.util.Calendar.SUNDAY - get(java.util.Calendar.DAY_OF_WEEK) + 7) % 7).let { if (it == 0) 7 else it })
+    set(java.util.Calendar.HOUR_OF_DAY, 10); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+}.timeInMillis
 
 fun decodeService(json: String): List<ServiceItem> {
     val array = org.json.JSONArray(json)

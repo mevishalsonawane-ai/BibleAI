@@ -15,7 +15,14 @@ object Policy {
     fun keepsAnAdmin(activeAdmins: Int, targetIsActiveAdmin: Boolean, newRole: Role?) =
         !targetIsActiveAdmin || newRole == Role.ADMIN || activeAdmins > 1
 
-    val postKinds = setOf("announcement", "service")
+    /** Prayer requests may come from any approved member; everything else needs a contributor or admin. */
+    fun canPost(kind: String, role: Role?, status: Status?) = when (kind) {
+        "prayer" -> canRead(status)
+        in postKinds -> canPublish(role, status)
+        else -> false
+    }
+
+    val postKinds = setOf("announcement", "service", "event", "prayer")
     const val MAX_NAME = 80
     const val MAX_TITLE = 140
     const val MAX_BODY = 20_000
