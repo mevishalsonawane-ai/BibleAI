@@ -1,71 +1,129 @@
 package org.bibleai
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Midnight = Color(0xFF081A46)
-val RoyalBlue = Color(0xFF28558B)
-val LuminousCyan = Color(0xFF9CE1ED)
-private val Periwinkle = Color(0xFFCAD0FA)
-private val Snow = Color(0xFFF6FAFF)
+/*
+ * Divine Harmony design tokens.
+ *
+ * Hymnal indigo carries the ink and the daily-verse hero. Lamp brass is the single accent:
+ * it marks "where you are" (the current verse, the active tab, the next step of a service).
+ * Peacock teal is for actions, kumkum rose for highlights, and the page is cool limewash
+ * rather than cream so long passages in seven scripts stay crisp.
+ */
+object Harmony {
+    val Indigo = Color(0xFF1C2B5A)
+    val IndigoDeep = Color(0xFF10162B)
+    val Brass = Color(0xFFC98A2B)
+    val BrassInk = Color(0xFF7A4E0E)
+    val Teal = Color(0xFF126B6B)
+    val Rose = Color(0xFFB4435A)
+    val Limewash = Color(0xFFF6F7F3)
+    val OnIndigo = Color(0xFFF3F1EA)
+}
+
+@Immutable
+data class HarmonyExtras(val lamp: Color, val highlight: Color, val onHighlight: Color, val hero: Color, val onHero: Color)
+
+val LocalHarmony = staticCompositionLocalOf {
+    HarmonyExtras(Harmony.Brass, Color(0xFFF6DCE1), Color(0xFF4A1020), Harmony.Indigo, Harmony.OnIndigo)
+}
+
+private val LightExtras = HarmonyExtras(Harmony.Brass, Color(0xFFF6DCE1), Color(0xFF4A1020), Harmony.Indigo, Harmony.OnIndigo)
+private val DarkExtras = HarmonyExtras(Color(0xFFE8B45E), Color(0xFF5B2333), Color(0xFFFFD9DF), Color(0xFF1B2548), Harmony.OnIndigo)
+
+val HarmonyLight = lightColorScheme(
+    primary = Harmony.Teal, onPrimary = Color.White,
+    primaryContainer = Color(0xFFCFE8E4), onPrimaryContainer = Color(0xFF0B3838),
+    secondary = Harmony.Indigo, onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDDE1F0), onSecondaryContainer = Harmony.Indigo,
+    tertiary = Harmony.BrassInk, onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFF5E3C2), onTertiaryContainer = Color(0xFF3D2800),
+    background = Harmony.Limewash, onBackground = Color(0xFF1A2140),
+    surface = Harmony.Limewash, onSurface = Color(0xFF1A2140),
+    surfaceVariant = Color(0xFFE4E7EE), onSurfaceVariant = Color(0xFF4A5068),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF0F2ED),
+    surfaceContainer = Color(0xFFEBEDE8), surfaceContainerHigh = Color(0xFFE5E8E3),
+    surfaceContainerHighest = Color(0xFFDFE2DD),
+    outline = Color(0xFF767B8F), outlineVariant = Color(0xFFC9CCD6),
+    error = Color(0xFFB3261E),
+)
 
 val HarmonyDark = darkColorScheme(
-    primary = LuminousCyan, onPrimary = Midnight,
-    primaryContainer = RoyalBlue, onPrimaryContainer = Snow,
-    secondary = Color(0xFFB2D6FF), onSecondary = Midnight,
-    secondaryContainer = Color(0xFF344F76), onSecondaryContainer = Snow,
-    tertiary = Periwinkle, onTertiary = Midnight,
-    tertiaryContainer = Color(0xFF4B4F75), onTertiaryContainer = Snow,
-    background = Color(0xFF1D304C), onBackground = Snow, surface = Color(0xFF1D304C), onSurface = Snow,
-    surfaceVariant = Color(0xFF354D6D), onSurfaceVariant = Color(0xFFD6E3F4),
-    surfaceContainerLowest = Color(0xFF182A44), surfaceContainerLow = Color(0xFF253A57),
-    surfaceContainer = Color(0xFF2B4261), surfaceContainerHigh = Color(0xFF324A69),
-    surfaceContainerHighest = Color(0xFF3B5576), outline = Color(0xFFA9BBD3)
-)
-val HarmonyLight = lightColorScheme(
-    primary = Color(0xFF006678), onPrimary = Color.White,
-    primaryContainer = Color(0xFFDDF6FA), onPrimaryContainer = Midnight,
-    secondary = RoyalBlue, onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE3EEFC), onSecondaryContainer = Midnight,
-    tertiary = Color(0xFF514885), tertiaryContainer = Color(0xFFEDE9FA), onTertiaryContainer = Midnight,
-    background = Snow, onBackground = Midnight, surface = Snow, onSurface = Midnight,
-    surfaceVariant = Color(0xFFE7EFF9), onSurfaceVariant = Color(0xFF344766),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF0F6FD),
-    surfaceContainer = Color(0xFFEAF2FB), surfaceContainerHigh = Color(0xFFE6EFFA),
-    surfaceContainerHighest = Color(0xFFE0ECF9), outline = Color(0xFF617590)
+    primary = Color(0xFF7FD0C8), onPrimary = Color(0xFF00302F),
+    primaryContainer = Color(0xFF0F4F4F), onPrimaryContainer = Color(0xFFCFE8E4),
+    secondary = Color(0xFFB9C3EA), onSecondary = Color(0xFF1C2B5A),
+    secondaryContainer = Color(0xFF2C3A6B), onSecondaryContainer = Color(0xFFDDE1F0),
+    tertiary = Color(0xFFE8B45E), onTertiary = Color(0xFF3D2800),
+    tertiaryContainer = Color(0xFF5A3D0A), onTertiaryContainer = Color(0xFFF5E3C2),
+    background = Harmony.IndigoDeep, onBackground = Color(0xFFE9EAF0),
+    surface = Harmony.IndigoDeep, onSurface = Color(0xFFE9EAF0),
+    surfaceVariant = Color(0xFF2A3150), onSurfaceVariant = Color(0xFFC3C7D9),
+    surfaceContainerLowest = Color(0xFF0B1022), surfaceContainerLow = Color(0xFF151C35),
+    surfaceContainer = Color(0xFF1A2240), surfaceContainerHigh = Color(0xFF222A4A),
+    surfaceContainerHighest = Color(0xFF2B3456),
+    outline = Color(0xFF8D93AD), outlineVariant = Color(0xFF3A4263),
 )
 
-private val materialTypography = Typography()
+private fun noto(weight: Int) = Font(R.font.noto_latin, FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
+
+val InterfaceFont = FontFamily(noto(400), noto(500), noto(600), noto(700))
+
+private val base = Typography()
 val HarmonyTypography = Typography(
-    headlineLarge = materialTypography.headlineLarge.copy(fontSize = 24.sp, lineHeight = 30.sp),
-    headlineMedium = materialTypography.headlineMedium.copy(fontSize = 22.sp, lineHeight = 28.sp),
-    headlineSmall = materialTypography.headlineSmall.copy(fontSize = 20.sp, lineHeight = 26.sp),
-    titleLarge = materialTypography.titleLarge.copy(fontSize = 19.sp, lineHeight = 26.sp),
-    bodyLarge = materialTypography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
+    displaySmall = base.displaySmall.copy(fontFamily = InterfaceFont, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.5).sp),
+    headlineLarge = base.headlineLarge.copy(fontFamily = InterfaceFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.3).sp),
+    headlineMedium = base.headlineMedium.copy(fontFamily = InterfaceFont, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 30.sp),
+    headlineSmall = base.headlineSmall.copy(fontFamily = InterfaceFont, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp),
+    titleLarge = base.titleLarge.copy(fontFamily = InterfaceFont, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp),
+    titleMedium = base.titleMedium.copy(fontFamily = InterfaceFont, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp),
+    titleSmall = base.titleSmall.copy(fontFamily = InterfaceFont, fontWeight = FontWeight.Medium),
+    bodyLarge = base.bodyLarge.copy(fontFamily = InterfaceFont, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = base.bodyMedium.copy(fontFamily = InterfaceFont, fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = base.bodySmall.copy(fontFamily = InterfaceFont),
+    labelLarge = base.labelLarge.copy(fontFamily = InterfaceFont, fontWeight = FontWeight.Medium, fontSize = 14.sp),
+    labelMedium = base.labelMedium.copy(fontFamily = InterfaceFont, fontWeight = FontWeight.Medium),
+    labelSmall = base.labelSmall.copy(fontFamily = InterfaceFont),
 )
-val HarmonyReadingText = HarmonyTypography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 28.sp)
+
+/** Scripture and lyrics: generous leading; English uses a serif, Indic scripts their own Noto face. */
+fun readingStyle(languageTag: String?, size: Int = 19): TextStyle = TextStyle(
+    fontFamily = if (languageTag == null || languageTag == "en") FontFamily.Serif else contentFont(languageTag),
+    fontSize = size.sp,
+    lineHeight = (size * if (languageTag == "en" || languageTag == null) 1.6f else 1.75f).sp,
+)
+
+val HarmonyReadingText: TextStyle get() = readingStyle("en", 18)
+
+val HarmonyShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 @Composable
-fun HarmonyBanner() {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-        .background(Brush.horizontalGradient(listOf(Color(0xFF244470), RoyalBlue))).padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.divine_harmony), contentDescription = null,
-            modifier = Modifier.weight(0.43f).heightIn(max = 154.dp).aspectRatio(1f).clip(RoundedCornerShape(10.dp)))
-        Text("Walk in faith.", modifier = Modifier.weight(0.57f), color = Snow,
-            style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif)
+fun HarmonyTheme(mode: ThemeMode, content: @Composable () -> Unit) {
+    val dark = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
+    CompositionLocalProvider(LocalHarmony provides if (dark) DarkExtras else LightExtras) {
+        MaterialTheme(colorScheme = if (dark) HarmonyDark else HarmonyLight, typography = HarmonyTypography,
+            shapes = HarmonyShapes, content = content)
     }
 }

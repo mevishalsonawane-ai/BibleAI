@@ -4,7 +4,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies { implementation(platform("androidx.compose:compose-bom:2024.12.01")); implementation("androidx.activity:activity-compose:1.9.3"); implementation("androidx.compose.material3:material3") }
 dependencies {
     testImplementation("junit:junit:4.13.2")
-    implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
 }
 
 val scriptureAssets = layout.buildDirectory.dir("generated/scriptureAssets")

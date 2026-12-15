@@ -28,8 +28,18 @@ class ScriptureStore(private val context: Context) {
         }
     }
 
+    private fun databaseFile(edition: Edition) = File(context.noBackupFilesDir, installedDatabaseName(edition))
+
+    /** Deletes expanded databases left behind by earlier text revisions. Returns the bytes freed. */
+    @Synchronized fun pruneOutdated(): Long {
+        val keep = editions.map(::installedDatabaseName).toSet()
+        return context.noBackupFilesDir.listFiles().orEmpty()
+            .filter { isOutdatedDatabase(it.name, keep) }
+            .sumOf { file -> val size = file.length(); if (file.delete()) size else 0L }
+    }
+
     @Synchronized private fun installed(edition: Edition): File {
-        val file = File(context.noBackupFilesDir, "v1-${edition.id}-${edition.revision}.db")
+        val file = databaseFile(edition)
         if (!file.exists()) {
             val tmp = File.createTempFile("scripture-", ".tmp", file.parentFile)
             try {
@@ -77,6 +87,13 @@ class ScriptureStore(private val context: Context) {
             if (edition.id.startsWith("eng")) "" else "\nhttps://creativecommons.org/licenses/by-sa/4.0/"
     }
 }
+
+internal fun installedDatabaseName(edition: Edition) = "v1-${edition.id}-${edition.revision}.db"
+
+/** Expanded databases (and orphaned temp files) that no current edition refers to. */
+internal fun isOutdatedDatabase(name: String, keep: Set<String>) =
+    (name.startsWith("v1-") && name.endsWith(".db") && name !in keep) ||
+        (name.startsWith("scripture-") && name.endsWith(".tmp"))
 
 // Blank queries must not match every verse through SQLite instr(text, '').
 internal fun scriptureSearchTerm(query: String): String? = query.trim().takeIf { it.isNotEmpty() }
