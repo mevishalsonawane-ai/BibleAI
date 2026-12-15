@@ -1,0 +1,106 @@
+package org.bibleai
+
+import android.content.SharedPreferences
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/**
+ * Memory verses with a Leitner schedule: a verse you recall moves up a box and comes back
+ * after 1, 2, 4, 8, then 16 days; a verse you miss returns to box 1 and comes back tomorrow.
+ */
+data class MemoryCard(val edition: String, val ref: String, val box: Int = 1, val due: Long, val reviews: Int = 0)
+
+const val MEMORY = "memory-v1"
+private val intervals = listOf(1L, 2L, 4L, 8L, 16L)
+const val MASTERED_BOX = 5
+
+fun review(card: MemoryCard, knewIt: Boolean, today: Long): MemoryCard {
+    val box = if (knewIt) (card.box + 1).coerceAtMost(MASTERED_BOX) else 1
+    return card.copy(box = box, due = today + intervals[box - 1], reviews = card.reviews + 1)
+}
+
+fun dueCards(cards: List<MemoryCard>, today: Long) = cards.filter { it.due <= today }.sortedWith(compareBy({ it.due }, { it.box }))
+
+/** "For God so loved" → "F___ G__ s_ l____": a hint that keeps the shape of every word. */
+fun firstLetters(text: String): String = Regex("[\\p{L}\\p{M}\\p{N}]+").replace(text) { m ->
+    val w = m.value
+    val first = w.codePointAt(0)
+    var end = Character.charCount(first)
+    // Keep combining marks attached to the first letter so Indic syllables stay legible.
+    while (end < w.length && Character.getType(w[end]).let { it == Character.NON_SPACING_MARK.toInt() || it == Character.COMBINING_SPACING_MARK.toInt() }) end++
+    w.substring(0, end) + "_".repeat((w.length - end).coerceAtMost(8))
+}
+
+fun encodeCards(cards: List<MemoryCard>) = JSONArray().apply {
+    cards.forEach { put(JSONObject().put("e", it.edition).put("r", it.ref).put("b", it.box).put("d", it.due).put("n", it.reviews)) }
+}.toString()
+
+fun decodeCards(json: String?): List<MemoryCard> {
+    if (json.isNullOrBlank()) return emptyList()
+    val a = JSONArray(json)
+    return (0 until a.length()).map { a.getJSONObject(it).let { o -> MemoryCard(o.getString("e"), o.getString("r"), o.getInt("b"), o.getLong("d"), o.optInt("n")) } }
+}
+
+fun addMemoryCard(prefs: SharedPreferences, edition: String, ref: String) {
+    val cards = decodeCards(prefs.getString(MEMORY, null))
+    if (cards.any { it.edition == edition && it.ref == ref }) return
+    prefs.edit().putString(MEMORY, encodeCards(cards + MemoryCard(edition, ref, 1, LocalDate.now().toEpochDay()))).apply()
+}
+
+@Composable
+fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List<Edition>, dataVersion: Int) {
+    val today = LocalDate.now().toEpochDay()
+    var cards by remember(dataVersion) { mutableStateOf(decodeCards(prefs.getString(MEMORY, null))) }
+    fun save(next: List<MemoryCard>) { cards = next; prefs.edit().putString(MEMORY, encodeCards(next)).apply() }
+    val byId = editions.associateBy { it.id }
+    val due = dueCards(cards, today)
+    var revealed by rememberSaveable { mutableIntStateOf(0) } // 0 hidden, 1 first letters, 2 full text
+
+    if (cards.isEmpty()) {
+        EmptyState("No memory verses yet", "In the Bible, tap a verse and choose Learn by heart. Divine Harmony brings it back for review just before you would forget it.")
+        return
+    }
+    Text("${due.size} to review today · ${cards.count { it.box >= MASTERED_BOX }} of ${cards.size} learned",
+        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 12.dp))
+
+    val card = due.firstOrNull()
+    val ed = card?.let { byId[it.edition] }
+    if (card != null && ed != null) {
+        val book = card.ref.substringBefore(" "); val chapter = card.ref.substringAfter(" ").substringBefore(":").toInt()
+        val verse = scriptureResult(ed.id, card.ref) { store.chapter(ed, book, chapter).filter { overlaps(it.verse, card.ref.substringAfter(":")) } }
+        val text = verse?.getOrNull()?.joinToString(" ") { it.text }.orEmpty()
+        Surface(color = LocalHarmony.current.hero, contentColor = LocalHarmony.current.onHero, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.height(IntrinsicSize.Min).padding(22.dp)) {
+                LampBar(width = 4.dp)
+                Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("${ed.books[book]?.first} ${card.ref.substringAfter(" ")}", style = MaterialTheme.typography.headlineSmall,
+                        fontFamily = contentFont(ed.languageTag), color = LocalHarmony.current.lamp)
+                    Text(when (revealed) { 0 -> "Say the verse from memory."; 1 -> firstLetters(text); else -> text },
+                        style = if (revealed == 0) MaterialTheme.typography.bodyLarge else readingStyle(ed.languageTag, 20))
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
+            if (revealed < 2) OutlinedButton(onClick = { revealed++ }) { Text(if (revealed == 0) "Give me a hint" else "Show the verse") }
+            Button(onClick = { save(cards.map { if (it == card) review(it, true, today) else it }); revealed = 0 }) { Text("I knew it") }
+            if (revealed > 0) TextButton(onClick = { save(cards.map { if (it == card) review(it, false, today) else it }); revealed = 0 }) { Text("Not yet") }
+        }
+    } else EmptyState("All reviewed for today", "Come back tomorrow. Verses return just before you are likely to forget them.")
+
+    SectionTitle("Your verses")
+    cards.sortedWith(compareBy({ it.due }, { it.ref })).forEach { c ->
+        val e = byId[c.edition]
+        NavRow("${e?.books?.get(c.ref.substringBefore(" "))?.first ?: c.ref.substringBefore(" ")} ${c.ref.substringAfter(" ")}",
+            (if (c.box >= MASTERED_BOX) "Learned" else "Step ${c.box} of $MASTERED_BOX") + " · " +
+                (if (c.due <= today) "due today" else "next in ${c.due - today} ${if (c.due - today == 1L) "day" else "days"}"),
+            titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = contentFont(e?.languageTag)),
+            trailing = { TextButton(onClick = { save(cards - c) }) { Text("Remove") } }) {}
+    }
+}

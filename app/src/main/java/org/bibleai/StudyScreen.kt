@@ -117,6 +117,9 @@ fun StudyScreen(store: ScriptureStore, edition: Edition, editions: List<Edition>
         }
     }
 
+    SectionTitle("Browse by topic")
+    TopicBrowser(store, edition, read)
+
     SectionTitle("Study model")
     ModelSetup(onChanged = { modelReady = LocalModel.installed(context); answer = "" })
 }

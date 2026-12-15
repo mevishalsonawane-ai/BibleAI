@@ -10,6 +10,8 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Church
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Share
@@ -102,6 +104,14 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
     NavRow(if (published != null) "Today’s order of service" else "Plan a service",
         if (published != null) "Follow along step by step" else "Readings, songs and who leads each part",
         Icons.Outlined.Church) { openRoute(Route.CHURCH) }
+    val memory = remember(dataVersion) { decodeCards(prefs.getString(MEMORY, null)) }
+    val dueNow = dueCards(memory, today.toEpochDay()).size
+    NavRow("Memory verses", when { memory.isEmpty() -> "Learn verses by heart with short daily reviews"
+        dueNow > 0 -> "$dueNow ${if (dueNow == 1) "verse" else "verses"} to review today"; else -> "All reviewed for today" },
+        Icons.Outlined.Psychology, trailing = if (dueNow > 0) ({ Badge(containerColor = extras.lamp) { Text("$dueNow") } }) else null) { openRoute(Route.MEMORY) }
+    val praying = remember(dataVersion) { decodePrayers(prefs.getString(PRAYERS, null)).count { !it.isAnswered } }
+    NavRow("Prayer journal", if (praying == 0) "Keep a list of prayers and see how they are answered" else "$praying ${if (praying == 1) "request" else "requests"} on your list",
+        Icons.Outlined.VolunteerActivism) { openRoute(Route.PRAYER) }
     NavRow("My notes", "Notes, highlights and bookmarks in every Bible", Icons.Outlined.EditNote) { openRoute(Route.NOTES) }
     NavRow("Open the Bible", "${edition?.language ?: ""} ${edition?.title ?: ""}".trim(), Icons.AutoMirrored.Outlined.MenuBook) { openRoute(Route.BIBLE) }
 }

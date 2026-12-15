@@ -162,7 +162,10 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             NavRow("Write a note", prefs.getString("note-${ed.id}-$key", null)?.take(60)) { panel = "Note" }
             NavRow("Compare with another Bible", null) { panel = "Parallel" }
             NavRow("Listen", "Read aloud with an offline voice") { panel = "Listen" }
-            NavRow("Practise from memory", null) { panel = "Practice" }
+            var learning by remember(key, ed.id) { mutableStateOf(decodeCards(prefs.getString(MEMORY, null)).any { it.edition == ed.id && it.ref == key }) }
+            NavRow(if (learning) "In your memory verses" else "Learn by heart", "Short daily reviews until you know it") {
+                if (!learning) { addMemoryCard(prefs, ed.id, key); learning = true }
+            }
             NavRow(if (added) "Added to the service plan" else "Add to the service plan", null) {
                 if (!added) { appendReading(prefs, ed, selected); added = true }
             }
@@ -202,13 +205,6 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             Text("Verse numbers follow each Bible’s own numbering.", style = MaterialTheme.typography.bodySmall)
         }
         "Listen" -> if (selected != null) Sheet("Listen", close) { ListenToPassage(ed, rows, selected) }
-        "Practice" -> if (selected != null) Sheet("Practise from memory", close) {
-            var revealed by rememberSaveable(ed.id, selected.key) { mutableStateOf(false) }
-            Text("${ed.books.getValue(book).first} $chapter:${selected.verse}", style = MaterialTheme.typography.titleMedium)
-            if (revealed) Text(selected.text, style = readingStyle(ed.languageTag, 18))
-            else Text("Say the verse aloud from memory, then check the wording.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { revealed = !revealed }) { Text(if (revealed) "Hide and try again" else "Show the verse") }
-        }
         "Tools" -> Sheet("Reading", close) {
             Text("Text size", style = MaterialTheme.typography.titleMedium)
             Slider(value = font.toFloat(), onValueChange = { font = kotlin.math.round(it).toInt() }, valueRange = 16f..32f, steps = 15,
