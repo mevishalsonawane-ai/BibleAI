@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 from urllib.parse import quote
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://raw.githubusercontent.com/google/fonts/659809eda7ec80537c26fcc286990c183a71dab0/"
@@ -14,7 +14,7 @@ SOURCE = "https://raw.githubusercontent.com/google/fonts/659809eda7ec80537c26fcc
 def install(path, output, expected):
     if output.is_file() and hashlib.sha256(output.read_bytes()).hexdigest() == expected:
         return
-    with urlopen(SOURCE + quote(path), timeout=45) as response:
+    with urlopen(Request(SOURCE + quote(path), headers={"User-Agent": "DivineHarmonyBuild/1.0"}), timeout=60) as response:
         data = response.read()
     if hashlib.sha256(data).hexdigest() != expected:
         raise ValueError(f"Unexpected font or license checksum for {path}")

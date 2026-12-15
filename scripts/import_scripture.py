@@ -7,12 +7,29 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# eBible.org rejects the default Python-urllib agent with HTTP 403.
+HEADERS = {"User-Agent": "DivineHarmonyBuild/1.0 (+https://github.com/mevishalsonawane-ai/BibleAI)",
+           "Accept": "application/zip,*/*"}
+
+
+def download(url, out, attempts=4):
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=120) as response:
+                shutil.copyfileobj(response, out)
+            return
+        except Exception as error:  # network hiccups on CI runners
+            if attempt == attempts:
+                raise RuntimeError(f"Could not download {url}: {error}. Prepopulate build/scripture-cache to build offline.") from error
+            out.seek(0); out.truncate()
+            time.sleep(5 * attempt)
 
 
 def verified(data, digest):
@@ -55,8 +72,7 @@ def build(edition, cache, dest):
     if not archive.exists():
         with tempfile.NamedTemporaryFile(dir=cache, delete=False) as temp:
             try:
-                with urllib.request.urlopen(edition["source"], timeout=90) as response:
-                    shutil.copyfileobj(response, temp)
+                download(edition["source"], temp)
                 temp.flush()
                 with zipfile.ZipFile(temp.name) as z:
                     verified(z.read(eid + "_vpl.xml"), edition["xmlSha256"])

@@ -1,5 +1,8 @@
 name: Android debug build
 on: [push, pull_request, workflow_dispatch]
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,11 +15,28 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle lintDebug testDebugUnitTest assembleDebug
+      # Scripture archives and fonts are checksum-pinned, so caching them is safe and
+      # keeps builds working when the publisher is slow or rate-limits runners.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            build/scripture-cache
+            app/build/generated/bundledFonts
+          key: content-${{ hashFiles('scripture/editions.json', 'scripture/fonts.json') }}
+      - name: Probe scripture source
+        run: curl -sS -o /dev/null -w 'ebible.org status %{http_code}\n' -A 'DivineHarmonyBuild/1.0' https://ebible.org/Scriptures/engwebp_vpl.zip || true
+      - run: gradle lintDebug testDebugUnitTest assembleDebug --stacktrace
       - run: python3 scripts/test_scripture.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: BibleAI-debug
+          name: reports
+          path: |
+            app/build/reports/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DivineHarmony-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - name: Enable KVM
@@ -36,6 +56,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: BibleAI-emulator-diagnostics
+          name: emulator-diagnostics
           path: build/emulator-diagnostics/
           if-no-files-found: ignore
