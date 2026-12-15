@@ -67,7 +67,7 @@ object LocalModel {
         val path = file(context).absolutePath
         engine?.takeIf { loadedPath == path }?.let { return@withLock it }
         runCatching { engine?.close() }
-        val created = Engine(EngineConfig(modelPath = path, backend = Backend.CPU, cacheDir = context.cacheDir.path))
+        val created = Engine(EngineConfig(modelPath = path, backend = Backend.CPU(), cacheDir = context.cacheDir.path))
         created.initialize()
         engine = created; loadedPath = path
         created
