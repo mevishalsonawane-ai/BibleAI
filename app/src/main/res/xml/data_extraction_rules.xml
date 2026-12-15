@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+. Bible databases live in no_backup and are rebuilt from the APK. -->
+<!-- Android 12+. Only reader data is included; church credentials, the study model and Bible databases are not. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="sharedpref" path="bible_preferences.xml" />
-        <exclude domain="sharedpref" path="church_account.xml" />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="bible_preferences.xml" />
-        <exclude domain="sharedpref" path="church_account.xml" />
     </device-transfer>
 </data-extraction-rules>

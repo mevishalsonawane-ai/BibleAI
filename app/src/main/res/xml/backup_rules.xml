@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older. Reader data is backed up; church credentials and the study model are not. -->
+<!-- Android 11 and older. Only reader data is included, so church credentials and the study model are never backed up. -->
 <full-backup-content>
     <include domain="sharedpref" path="bible_preferences.xml" />
-    <exclude domain="sharedpref" path="church_account.xml" />
-    <exclude domain="file" path="models/" />
 </full-backup-content>
