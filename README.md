@@ -1,30 +1,52 @@
 # Divine Harmony for Android
 
-Read installed scripture offline in English, Marathi, Hindi, Tamil, Telugu, Malayalam, Gujarati and Kannada. Choose a book, chapter or verse, search an edition, share passages, change text size and save bookmarks, highlights and notes on the device. English includes World English Bible Protestant and Catholic editions. The seven Indian Revised Version editions contain 66 books each. Open **Bible → Tools → Edition credits** for the publisher's notice.
+A Bible and worship app for Indian churches. It works offline in English, Marathi, Hindi, Tamil,
+Telugu, Malayalam, Gujarati and Kannada.
 
-Compare the same reference across editions. Settings includes an optional local daily verse reminder. Study retrieves matching passages and citations offline. The worship library includes line-aligned original and Roman lyrics. The device-only service editor saves drafts, assignments, scripture and song links, and separately published revisions. See AGENTS.md for the standing APK-only, server-free architecture requirement.
+* **Today**: the day's verse in your language, where you stopped reading, your reading plan and the service.
+* **Bible**: nine complete Bibles: the World English Bible (Protestant and Catholic) and the Indian Revised Version in seven languages.
+  Go to any passage by name or by typing a reference like `योहान ३:१६`. Search, highlight, bookmark, write notes,
+  compare Bibles side by side, listen with an offline voice, and practise verses from memory.
+* **Songs**: line-aligned original and Roman lyrics, full-screen presentation, and your own songs with Roman suggestions.
+* **Study**: finds the passages that answer a question in any of the eight languages. With an optional on-device
+  model it also writes a short answer that cites those passages and flags any citation it didn't retrieve.
+* **Church**: plan the order of service (readings, songs, who leads each part) and follow it step by step.
+  Optionally join your church's private group to receive announcements and the published service.
+* **Settings**: language, light or dark appearance, text size, a daily verse reminder, the study model, and
+  backup: *Save a copy* and *Restore from a copy*, as well as Android's own backup.
+
+See [AGENTS.md](AGENTS.md) for the architecture rules and [server/README.md](server/README.md) for the church server.
+
+## Design
+
+Hymnal indigo for ink and the daily verse, lamp brass as the single accent that marks *where you are*
+(the current verse, the next reading, the current part of a service), peacock teal for actions,
+kumkum rose for highlights, on a cool limewash background. Interface text uses Noto Sans. English scripture is set in a
+serif, and each Indian script in its own Noto face with extra line height. Tokens live in `HarmonyTheme.kt`.
 
 ## Build and verify
 
-Use JDK 17, Gradle 8.9, Android SDK 35 and Python 3.9+. Run:
+JDK 17, Gradle 8.9, Android SDK 35, Python 3.9+.
 
 ```sh
-gradle lintDebug testDebugUnitTest assembleDebug
+gradle :server:test lintDebug testDebugUnitTest assembleDebug
 python3 scripts/test_scripture.py
 ```
 
-The first build downloads the publisher's VPL archives to `build/scripture-cache/<edition-id>.zip`. To build offline, prepopulate this cache and the Android and Gradle dependencies. Normal use of the installed APK requires no scripture download. On first use of each edition the app expands its database into private device storage.
+The first build downloads the publisher's archives to `build/scripture-cache/` and checks each against the SHA-256
+in `scripture/editions.json`. CI caches them. To build offline, prepopulate that cache and Gradle's.
+CI also installs the APK on an emulator, screenshots every main screen in light, dark, Hindi and Tamil,
+and pushes the images to the `ci-screens` branch.
 
-The manifest in `scripture/editions.json` pins the XML text and original copyright notices by SHA-256. Book names come from the corresponding publisher USFM book headers. The importer validates unique references and chapter coverage, retains source verse bridges, and excludes only manifest-listed references for which the publisher supplies no text. New source versions require explicit review and updated hashes. The VPL format contains verse text, without editorial notes or section headings. Scripture text retains its publisher's license.
+## On-device study model
 
-CI uploads the debug APK after mandatory checks and before the separate emulator smoke step.
+The app bundles the LiteRT-LM runtime (0.16.1) but no model. On a 64-bit ARM phone, choose a `.litertlm` file
+in Study or Settings (for example Gemma 3 1B IT from huggingface.co/litert-community). Answers are generated
+from the retrieved passages only, on the phone. LiteRT-LM 0.17 and later ship Java 25 bytecode, which needs a newer
+Android Gradle Plugin than 8.7; upgrade both together.
 
-## Development handover
+## Content and licences
 
-The package test reads the final APK, opens all nine edition databases, and compares every stored reference, verse and publisher notice to the locked inputs. The Android unit suite covers reader navigation, song matching, bilingual lyric slides, plan structure, service activities, study terms and reminder scheduling. Device-level installation, upgrades, notification delivery and accessibility require physical verification.
-
-## Offline companion tools
-
-More → Reading plans tracks completion for three plans. The reader offers verse recall, reading aloud with an installed offline voice, edition-specific notes, parallel reading, and curated related readings for selected references. Church Service supports chapter-local verse ranges and named copies of drafts for reuse. Republishing archives the previous published order. Songs accepts personal entries in eight languages, with optional line-aligned Roman lyrics and on-device Roman suggestions on Android 10 or newer. Present lyrics displays two original lines per slide and keeps matching Roman lines together.
-
-Remaining work includes licensed expansion of the bundled worship catalogue, verification of additional Catholic editions, human pronunciation review and physical device benchmarks before choosing an optional local generative model. Study currently retrieves cited local passages.
+Scripture: World English Bible (public domain) and Indian Revised Version, © Bridge Connectivity Solutions,
+CC BY-SA 4.0, from eBible.org. Each Bible's notice is in the app under Bible → Reading tools.
+Fonts: Noto, SIL Open Font License. Bundled songs are public-domain hymns or original sample refrains.

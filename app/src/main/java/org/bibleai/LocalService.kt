@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,29 +110,28 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
     }
     draft.forEachIndexed { index, item ->
         var menu by remember { mutableStateOf(false) }
-        Card(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
-                    Text((index + 1).toString(), Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
-                }
-                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    if (item.target.isEmpty()) Text(item.title, style = MaterialTheme.typography.titleMedium)
-                    else TextButton(onClick = { open(item) }) { Text(item.title) }
-                    if (item.person.isNotEmpty()) Text(item.person, style = MaterialTheme.typography.labelLarge)
-                }
-                Box {
-                    TextButton(onClick = { menu = true }) { Text("Edit") }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(text = { Text("Edit or assign") }, onClick = { menu = false; edit(index) })
-                        for ((name, step) in listOf("Move earlier" to -1, "Move later" to 1)) {
-                            DropdownMenuItem(text = { Text(name) }, enabled = index + step in draft.indices,
-                                onClick = { menu = false; save(moveActivity(draft, index, step)) })
-                        }
-                        DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; editing = index; sheet = "remove" })
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text((index + 1).toString(), Modifier.width(30.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
+            Column(Modifier.weight(1f).then(if (item.target.isEmpty()) Modifier else Modifier.clickable { open(item) })) {
+                Text(item.title, style = MaterialTheme.typography.titleMedium,
+                    color = if (item.target.isEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
+                val detail = listOfNotNull(item.person.takeIf { it.isNotEmpty() },
+                    when (item.target) { "Lyrics" -> "Song"; "Scripture" -> "Reading"; else -> null }).joinToString(" · ")
+                if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, "Change ${item.title}") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem(text = { Text("Rename or assign") }, onClick = { menu = false; edit(index) })
+                    for ((name, step) in listOf("Move up" to -1, "Move down" to 1)) {
+                        DropdownMenuItem(text = { Text(name) }, enabled = index + step in draft.indices,
+                            onClick = { menu = false; save(moveActivity(draft, index, step)) })
                     }
+                    DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; editing = index; sheet = "remove" })
                 }
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
     Button(enabled = draft != published && draft.isNotEmpty(), onClick = {
         val change = prefs.edit()
@@ -142,7 +143,7 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
         }
         change.putString("service-published", encode(draft)).putInt("service-step", 0).apply()
         published = draft.toList()
-    }) { Text("Publish on this device") }
+    }, modifier = Modifier.padding(top = 16.dp)) { Text("Publish") }
     when (sheet) {
         "templates" -> AlertDialog(onDismissRequest={sheet=""}, title={Text("Saved services")},
             text={ Column(Modifier.verticalScroll(rememberScrollState())) {

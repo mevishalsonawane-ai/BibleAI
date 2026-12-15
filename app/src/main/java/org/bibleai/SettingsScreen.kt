@@ -28,9 +28,9 @@ fun SettingsScreen(prefs: SharedPreferences, edition: Edition?, languages: List<
 
     SectionTitle("Appearance")
     Segments(listOf("System", "Light", "Dark"), themeMode.ordinal) { setTheme(ThemeMode.entries[it]) }
-    var size by remember { mutableIntStateOf(prefs.getInt("reader-size", 19)) }
+    var size by remember { mutableIntStateOf(prefs.getInt("reader-size", 20)) }
     Text("Bible text size", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
-    Slider(size.toFloat(), { size = it.toInt() }, valueRange = 16f..32f, steps = 7,
+    Slider(size.toFloat(), { size = kotlin.math.round(it).toInt() }, valueRange = 16f..32f, steps = 15,
         onValueChangeFinished = { prefs.edit().putInt("reader-size", size).apply() })
     Text(if (edition?.languageTag == "en" || edition == null) "The LORD is my shepherd" else edition.books["PSA"]?.first.orEmpty() + " 23",
         style = readingStyle(edition?.languageTag, size))

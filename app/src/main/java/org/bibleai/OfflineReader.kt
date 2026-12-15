@@ -40,7 +40,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     }
     var label by rememberSaveable(ed.id, initial) { mutableStateOf(saved.substringAfter(":", "1")) }
     var panel by rememberSaveable { mutableStateOf("") }
-    var font by remember { mutableIntStateOf(prefs.getInt("reader-size", 19).coerceIn(16, 32)) }
+    var font by remember { mutableIntStateOf(prefs.getInt("reader-size", 20).coerceIn(16, 32)) }
     var bookmarks by remember(ed.id, dataVersion) { mutableStateOf(prefs.getStringSet("marks-${ed.id}", emptySet()).orEmpty().toSet()) }
     var highlights by remember(ed.id, dataVersion) { mutableStateOf(prefs.getStringSet("highlights-${ed.id}", emptySet()).orEmpty().toSet()) }
     var recent by remember(ed.id, dataVersion) { mutableStateOf(prefs.getString("recent-${ed.id}", "").orEmpty().lines().filter { it.isNotBlank() }) }
@@ -57,7 +57,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     val selected = rows.find { it.verse == label } ?: rows.find { overlaps(it.verse, label) } ?: rows.firstOrNull()
     val state = rememberLazyListState()
     LaunchedEffect(ed.id, book, chapter, rows.size) {
-        if (selected != null) state.scrollToItem((rows.indexOf(selected)).coerceAtLeast(0))
+        if (selected != null) state.scrollToItem((rows.indexOf(selected) - 1).coerceAtLeast(0))
     }
     LaunchedEffect(ed.id, selected?.key) { if (selected != null) prefs.edit().putString("position-${ed.id}", selected.key).apply() }
     val extras = LocalHarmony.current
@@ -67,8 +67,10 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             Surface(onClick = { panel = "Navigate" }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.weight(1f, fill = false)) {
                 Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${ed.books.getValue(book).first} $chapter", style = MaterialTheme.typography.titleMedium,
-                        fontFamily = contentFont(ed.languageTag), maxLines = 1)
+                    Text(ed.books.getValue(book).first, style = MaterialTheme.typography.titleMedium,
+                        fontFamily = contentFont(ed.languageTag), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false))
+                    Text(" $chapter", style = MaterialTheme.typography.titleMedium, maxLines = 1)
                     Icon(Icons.Filled.ArrowDropDown, "Choose passage")
                 }
             }
@@ -191,7 +193,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         }
         "Tools" -> Sheet("Reading", close) {
             Text("Text size", style = MaterialTheme.typography.titleMedium)
-            Slider(value = font.toFloat(), onValueChange = { font = it.toInt() }, valueRange = 16f..32f, steps = 7,
+            Slider(value = font.toFloat(), onValueChange = { font = kotlin.math.round(it).toInt() }, valueRange = 16f..32f, steps = 15,
                 onValueChangeFinished = { prefs.edit().putInt("reader-size", font).apply() })
             Text("In the beginning", style = readingStyle(ed.languageTag, font))
             SectionTitle("Bookmarks")
