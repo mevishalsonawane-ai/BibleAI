@@ -40,11 +40,11 @@ class MainActivity : ComponentActivity() {
 }
 
 /** What the app was opened for: a notification's verse, or (for automated screenshots) a screen. */
-data class Launch(val route: String = Route.TODAY, val reference: String = "", val edition: String = "") {
+data class Launch(val route: String = Route.TODAY, val reference: String = "", val edition: String = "", val show: String = "") {
     companion object {
         fun from(intent: Intent?): Launch = when {
             intent?.action == DAILY_LINK -> Launch(Route.SCRIPTURE, intent.getStringExtra("reading").orEmpty(), intent.getStringExtra("edition").orEmpty())
-            intent?.getStringExtra("open") in Route.all -> Launch(intent!!.getStringExtra("open")!!, intent.getStringExtra("reading").orEmpty())
+            intent?.getStringExtra("open") in Route.all -> Launch(intent!!.getStringExtra("open")!!, intent.getStringExtra("reading").orEmpty(), show = intent.getStringExtra("show").orEmpty())
             else -> Launch()
         }
     }
@@ -155,7 +155,7 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
                 }
                 else -> Column(body.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
                     when (route) {
-                        Route.TODAY -> TodayScreen(prefs, store, edition, dataVersion,
+                        Route.TODAY -> TodayScreen(prefs, store, edition, dataVersion, launch.show,
                             openReference = { ref, ed -> open(Route.SCRIPTURE, ref, ed) },
                             openRoute = { r -> if (r in Route.tabs) switchTab(r) else open(r) })
                         Route.SONGS -> SongsScreen(prefs, songCatalog, languages, edition?.languageTag ?: "en",

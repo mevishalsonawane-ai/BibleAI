@@ -19,8 +19,12 @@ sleep 10
 adb shell pidof $pkg > "$out/pid.txt"
 test -s "$out/pid.txt"
 adb exec-out screencap -p > "$out/00-first-launch.png"
-adb shell uiautomator dump /sdcard/window.xml >/dev/null && adb pull /sdcard/window.xml "$out/first-launch.xml" >/dev/null
-grep -q 'Divine Harmony' "$out/first-launch.xml"
+for attempt in 1 2 3 4; do
+  adb shell uiautomator dump /sdcard/window.xml >/dev/null && adb pull /sdcard/window.xml "$out/first-launch.xml" >/dev/null
+  grep -q 'Divine Harmony' "$out/first-launch.xml" && break
+  [ $attempt = 4 ] && { echo 'First launch did not show Divine Harmony'; exit 1; }
+  sleep 5
+done
 
 d0=$(date +%F); d1=$(date -d yesterday +%F); d2=$(date -d '2 days ago' +%F)
 SAMPLE="<string name=\"note-engwebp-PSA 23:4\">Read at grandmother's bedside. Comfort in the valley.</string>
@@ -35,9 +39,9 @@ prefs() { # $1 language, $2 theme, $3 extra preference XML
   adb shell am force-stop $pkg
   adb shell run-as $pkg sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/p.xml shared_prefs/bible_preferences.xml'"
 }
-shot() { # $1 name, $2 route
+shot() { # $1 name, $2 route, $3 optional panel to show
   adb shell am force-stop $pkg
-  adb shell am start -W -n $pkg/.MainActivity --es open "$2" >/dev/null
+  adb shell am start -W -n $pkg/.MainActivity --es open "$2" --es show "${3:-none}" >/dev/null
   sleep 6
   adb exec-out screencap -p > "$out/$1.png"
 }
@@ -52,9 +56,9 @@ tap_desc() { # taps the element whose content-desc is $1
 
 prefs en LIGHT
 for r in today bible songs study church plans settings notes; do shot "en-$r" "$r"; done
-shot en-today today; tap_desc "Share verse as an image"; sleep 4; adb exec-out screencap -p > "$out/en-verse-card.png"
+shot en-verse-card today card
 prefs hi LIGHT;  shot hi-today today; shot hi-bible bible
-shot hi-today today; tap_desc "Share verse as an image"; sleep 4; adb exec-out screencap -p > "$out/hi-verse-card.png"
+shot hi-verse-card today card
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
 prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; shot en-church-groups-dark church
 

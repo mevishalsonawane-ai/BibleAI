@@ -50,7 +50,8 @@ fun ReadingPlans(prefs: SharedPreferences, edition: Edition, open: (String) -> U
     val key = "plan-completed-" + plan.id
     var done by remember(key) { mutableStateOf(prefs.getStringSet(key, emptySet()).orEmpty().intersect(plan.chapters.toSet())) }
     var showAll by rememberSaveable(plan.id) { mutableStateOf(false) }
-    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val chips = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (readingPlans.indexOf(plan) - 1).coerceAtLeast(0))
+    androidx.compose.foundation.lazy.LazyRow(state = chips, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(readingPlans.size) { i ->
             val p = readingPlans[i]
             FilterChip(p.id == plan.id, { active = p.id; prefs.edit().putString("active-reading-plan", p.id).apply() }, label = { Text(p.short) })

@@ -24,7 +24,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Edition?, dataVersion: Int,
+fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Edition?, dataVersion: Int, show: String,
                 openReference: (String, String) -> Unit, openRoute: (String) -> Unit) {
     val context = LocalContext.current
     val today = LocalDate.now()
@@ -35,7 +35,7 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
     }
     val verse = daily?.getOrNull()
     val extras = LocalHarmony.current
-    var sharingCard by remember { mutableStateOf(false) }
+    var sharingCard by remember { mutableStateOf(show == "card") }
 
     // The one bold moment: today's verse, set large in the reader's own script, with the lamp beside it.
     Surface(color = extras.hero, contentColor = extras.onHero, shape = MaterialTheme.shapes.extraLarge,
