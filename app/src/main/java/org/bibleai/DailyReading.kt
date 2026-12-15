@@ -25,10 +25,8 @@ import java.util.concurrent.Executors
 private const val channel = "daily_scripture"
 const val DAILY_LINK = "org.bibleai.DAILY_READING"
 
-fun dailyReference(epochDay: Long): String {
-    val schedule = listOf("PSA 23:1", "PHP 4:13", "LUK 1:37", "PSA 23:4", "JHN 3:16", "MAT 5:9", "GEN 1:1")
-    return schedule[Math.floorMod(epochDay, schedule.size.toLong()).toInt()]
-}
+fun dailyReference(epochDay: Long): String =
+    dailyVerses[Math.floorMod(epochDay, dailyVerses.size.toLong()).toInt()]
 
 fun nextReminder(now: ZonedDateTime, minutes: Int): ZonedDateTime {
     val time = LocalTime.ofSecondOfDay(minutes.coerceIn(0, 1439) * 60L)
@@ -64,7 +62,7 @@ class DailyReminderReceiver : BroadcastReceiver() {
                 val ref = dailyReference(ZonedDateTime.now().toLocalDate().toEpochDay())
                 val book = ref.substringBefore(" ")
                 val chapter = ref.substringAfter(" ").substringBefore(":").toInt()
-                val row = store.chapter(edition, book, chapter).find { it.verse == ref.substringAfter(":") } ?: return@execute
+                val row = store.chapter(edition, book, chapter).find { overlaps(it.verse, ref.substringAfter(":")) } ?: return@execute
                 val manager = context.getSystemService(NotificationManager::class.java)
                 manager.createNotificationChannel(NotificationChannel(channel, "Daily verse", NotificationManager.IMPORTANCE_DEFAULT))
                 val open = Intent(context, MainActivity::class.java).setAction(DAILY_LINK)

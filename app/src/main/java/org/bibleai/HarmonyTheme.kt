@@ -36,14 +36,20 @@ object Harmony {
 }
 
 @Immutable
-data class HarmonyExtras(val lamp: Color, val highlight: Color, val onHighlight: Color, val hero: Color, val onHero: Color)
+data class HarmonyExtras(val lamp: Color, val highlight: Color, val onHighlight: Color, val hero: Color, val onHero: Color,
+                         /** Rose, saffron, leaf, sky: the four highlight colours, readable in this theme. */
+                         val highlights: List<Color> = listOf(highlight))
+
+val highlightNames = listOf("Rose", "Saffron", "Leaf", "Sky")
 
 val LocalHarmony = staticCompositionLocalOf {
     HarmonyExtras(Harmony.Brass, Color(0xFFF6DCE1), Color(0xFF4A1020), Harmony.Indigo, Harmony.OnIndigo)
 }
 
-private val LightExtras = HarmonyExtras(Harmony.Brass, Color(0xFFF6DCE1), Color(0xFF4A1020), Harmony.Indigo, Harmony.OnIndigo)
-private val DarkExtras = HarmonyExtras(Color(0xFFE8B45E), Color(0xFF5B2333), Color(0xFFFFD9DF), Color(0xFF1B2548), Harmony.OnIndigo)
+private val LightExtras = HarmonyExtras(Harmony.Brass, Color(0xFFF6DCE1), Color(0xFF2A1A10), Harmony.Indigo, Harmony.OnIndigo,
+    listOf(Color(0xFFF6DCE1), Color(0xFFFBE7B5), Color(0xFFD6EDD3), Color(0xFFD8E6F7)))
+private val DarkExtras = HarmonyExtras(Color(0xFFE8B45E), Color(0xFF5B2333), Color(0xFFFFF4EC), Color(0xFF1B2548), Harmony.OnIndigo,
+    listOf(Color(0xFF5B2333), Color(0xFF5A4410), Color(0xFF1F4A2A), Color(0xFF1E3A5F)))
 
 val HarmonyLight = lightColorScheme(
     primary = Harmony.Teal, onPrimary = Color.White,

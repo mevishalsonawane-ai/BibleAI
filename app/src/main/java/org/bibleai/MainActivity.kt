@@ -52,9 +52,9 @@ data class Launch(val route: String = Route.TODAY, val reference: String = "", v
 
 object Route {
     const val TODAY = "today"; const val BIBLE = "bible"; const val SONGS = "songs"; const val STUDY = "study"; const val CHURCH = "church"
-    const val SCRIPTURE = "scripture"; const val LYRICS = "lyrics"; const val PLANS = "plans"; const val SETTINGS = "settings"
+    const val SCRIPTURE = "scripture"; const val LYRICS = "lyrics"; const val PLANS = "plans"; const val SETTINGS = "settings"; const val NOTES = "notes"
     val tabs = listOf(TODAY, BIBLE, SONGS, STUDY, CHURCH)
-    val all = tabs + listOf(SCRIPTURE, LYRICS, PLANS, SETTINGS)
+    val all = tabs + listOf(SCRIPTURE, LYRICS, PLANS, SETTINGS, NOTES)
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -68,7 +68,7 @@ private val tabs = listOf(
 
 private fun titleOf(route: String) = when (route) {
     Route.TODAY -> "Divine Harmony"; Route.BIBLE, Route.SCRIPTURE -> "Bible"; Route.SONGS -> "Songs"
-    Route.LYRICS -> "Lyrics"; Route.STUDY -> "Study"; Route.CHURCH -> "Church"; Route.PLANS -> "Reading plans"
+    Route.LYRICS -> "Lyrics"; Route.STUDY -> "Study"; Route.CHURCH -> "Church"; Route.PLANS -> "Reading plans"; Route.NOTES -> "My notes"
     else -> "Settings"
 }
 
@@ -109,7 +109,7 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
         in Route.tabs -> route
         Route.SCRIPTURE -> if (stack.lastOrNull() == Route.CHURCH) Route.CHURCH else Route.BIBLE
         Route.LYRICS -> if (stack.lastOrNull() == Route.CHURCH) Route.CHURCH else Route.SONGS
-        Route.PLANS -> Route.TODAY
+        Route.PLANS, Route.NOTES -> Route.TODAY
         else -> stack.lastOrNull { it in Route.tabs } ?: Route.TODAY
     }
 
@@ -164,6 +164,7 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
                             onCatalogChanged = { songCatalog = readSongLibrary(prefs) }, onDeleted = ::back)
                         Route.STUDY -> if (edition != null) StudyScreen(store, edition, editions) { p, ed -> open(Route.SCRIPTURE, p.key, ed.id) }
                         Route.CHURCH -> ChurchScreen(prefs, songCatalog, store, edition, editions) { target, key, ed -> open(target, key, ed) }
+                        Route.NOTES -> NotesScreen(prefs, editions, dataVersion) { ref, ed -> open(Route.SCRIPTURE, ref, ed) }
                         Route.PLANS -> if (edition != null) ReadingPlans(prefs, edition) { ref -> open(Route.SCRIPTURE, ref, edition.id) }
                         Route.SETTINGS -> SettingsScreen(prefs, edition, languages, themeMode,
                             setTheme = { themeMode = it; prefs.edit().putString("theme", it.name).apply() },

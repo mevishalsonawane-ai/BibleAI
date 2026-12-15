@@ -60,6 +60,11 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         if (selected != null) state.scrollToItem((rows.indexOf(selected) - 1).coerceAtLeast(0))
     }
     LaunchedEffect(ed.id, selected?.key) { if (selected != null) prefs.edit().putString("position-${ed.id}", selected.key).apply() }
+    LaunchedEffect(ed.id, book, chapter) {
+        val today = java.time.LocalDate.now()
+        prefs.edit().putStringSet("read-days", recordReadingDay(prefs.getStringSet("read-days", emptySet()).orEmpty(), today)).apply()
+    }
+    var colours by remember(ed.id, dataVersion) { mutableStateOf(highlightColours(prefs.all, ed.id)) }
     val extras = LocalHarmony.current
 
     Column(Modifier.fillMaxSize()) {
@@ -95,7 +100,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                             withStyle(SpanStyle(color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold, fontSize = (font * 0.62f).sp)) {
                                 append(row.verse); append("  ")
                             }
-                            if (marked) withStyle(SpanStyle(background = extras.highlight, color = extras.onHighlight)) { append(row.text) }
+                            if (marked) withStyle(SpanStyle(background = extras.highlights[colours[row.key] ?: 0], color = extras.onHighlight)) { append(row.text) }
                             else append(row.text)
                             if (row.key in bookmarks) withStyle(SpanStyle(color = extras.lamp)) { append("  ◆") }
                         }, style = readingStyle(ed.languageTag, font), modifier = Modifier.padding(start = 12.dp, end = 4.dp))
@@ -136,9 +141,19 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             Text(selected.text, style = readingStyle(ed.languageTag, 17), modifier = Modifier.padding(bottom = 8.dp))
             val key = selected.key
             var added by remember(key, ed.id) { mutableStateOf(false) }
-            NavRow(if (key in highlights) "Remove highlight" else "Highlight", null) {
-                highlights = if (key in highlights) highlights - key else highlights + key
-                prefs.edit().putStringSet("highlights-${ed.id}", highlights).apply(); close()
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                extras.highlights.forEachIndexed { i, colour ->
+                    val chosen = key in highlights && (colours[key] ?: 0) == i
+                    Surface(onClick = {
+                        setHighlight(prefs, ed.id, key, i)
+                        highlights = highlights + key; colours = highlightColours(prefs.all, ed.id) + (key to i); close()
+                    }, shape = androidx.compose.foundation.shape.CircleShape, color = colour, modifier = Modifier.size(40.dp)
+                        .semantics { contentDescription = "Highlight ${highlightNames[i]}" },
+                        border = if (chosen) androidx.compose.foundation.BorderStroke(3.dp, extras.lamp) else null) {}
+                }
+                if (key in highlights) TextButton(onClick = {
+                    setHighlight(prefs, ed.id, key, null); highlights = highlights - key; colours = colours - key; close()
+                }) { Text("Clear") }
             }
             NavRow(if (key in bookmarks) "Remove bookmark" else "Bookmark", null) {
                 bookmarks = if (key in bookmarks) bookmarks - key else bookmarks + key
@@ -151,7 +166,8 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             NavRow(if (added) "Added to the service plan" else "Add to the service plan", null) {
                 if (!added) { appendReading(prefs, ed, selected); added = true }
             }
-            NavRow("Share", null) {
+            NavRow("Share as an image", "For WhatsApp status and social media") { panel = "Card" }
+            NavRow("Share as text", null) {
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, "${selected.text}\n— ${ed.books.getValue(book).first} $chapter:${selected.verse} (${ed.title})"), null))
             }
@@ -161,6 +177,8 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 related.forEach { ref -> NavRow(ed.books[ref.substringBefore(" ")]?.first.orEmpty() + " " + ref.substringAfter(" "), null) { go(ref) } }
             }
         }
+        "Card" -> if (selected != null) VerseCardSheet(selected.text, "${ed.books.getValue(book).first} $chapter:${selected.verse}",
+            "${ed.title}", ed.languageTag, close)
         "Note" -> if (selected != null) Sheet("Note on ${ed.books.getValue(book).first} $chapter:${selected.verse}", close) {
             val key = "note-${ed.id}-${selected.key}"
             var note by rememberSaveable(key) { mutableStateOf(prefs.getString(key, "") ?: "") }

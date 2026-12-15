@@ -5,8 +5,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DailyReadingTest {
-    @Test fun dailyReferenceRepeatsOnAWeeklyCycle() {
-        for (day in -8L..8L) assertEquals(dailyReference(day), dailyReference(day + 7))
+    @Test fun dailyReferenceCyclesThroughTheWholeList() {
+        val n = dailyVerses.size.toLong()
+        for (day in -8L..8L) assertEquals(dailyReference(day), dailyReference(day + n))
+        assertEquals(dailyVerses.toSet(), (0 until n).map(::dailyReference).toSet())
+        assertEquals(dailyVerses.size, dailyVerses.distinct().size)
     }
     @Test fun passedTimeSchedulesTomorrow() {
         val now = ZonedDateTime.parse("2026-12-02T09:00+05:30[Asia/Kolkata]")

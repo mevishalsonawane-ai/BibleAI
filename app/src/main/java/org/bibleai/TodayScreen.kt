@@ -9,6 +9,8 @@ import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Church
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
@@ -33,6 +35,7 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
     }
     val verse = daily?.getOrNull()
     val extras = LocalHarmony.current
+    var sharingCard by remember { mutableStateOf(false) }
 
     // The one bold moment: today's verse, set large in the reader's own script, with the lamp beside it.
     Surface(color = extras.hero, contentColor = extras.onHero, shape = MaterialTheme.shapes.extraLarge,
@@ -58,15 +61,22 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
                             marked = !marked
                             prefs.edit().putStringSet(marksKey, if (marked) marks + verse.key else marks - verse.key).apply()
                         }) { Icon(if (marked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, if (marked) "Remove bookmark" else "Bookmark") }
-                        IconButton(onClick = {
-                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
-                                "${verse.text}\n— ${edition.books[verse.book]?.first} ${verse.chapter}:${verse.verse} (${edition.title})")
-                            context.startActivity(Intent.createChooser(send, null))
-                        }) { Icon(Icons.Outlined.Share, "Share verse") }
+                        IconButton(onClick = { sharingCard = true }) { Icon(Icons.Outlined.Share, "Share verse as an image") }
                     }
                 }
             }
         }
+    }
+
+    if (sharingCard && verse != null && edition != null) VerseCardSheet(verse.text,
+        "${edition.books[verse.book]?.first} ${verse.chapter}:${verse.verse}", edition.title, edition.languageTag) { sharingCard = false }
+
+    val streak = remember(dataVersion) { readingStreak(prefs.getStringSet("read-days", emptySet()).orEmpty(), today) }
+    if (streak > 0) Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.LocalFireDepartment, null, tint = extras.lamp)
+        Spacer(Modifier.width(8.dp))
+        Text(if (streak == 1) "You read today. Come back tomorrow to start a streak." else "$streak days of reading in a row",
+            style = MaterialTheme.typography.titleMedium)
     }
 
     SectionTitle("Pick up where you left off")
@@ -79,10 +89,12 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
     }
 
     val plan = remember(dataVersion) { readingPlans.firstOrNull { it.id == prefs.getString("active-reading-plan", "peace") } ?: readingPlans.first() }
-    val done = remember(plan.id, dataVersion) { prefs.getStringSet("plan-completed-${plan.id}", emptySet()).orEmpty().intersect(plan.chapters.toSet()).size }
-    NavRow(plan.title, if (done == plan.chapters.size) "Plan complete" else "Day ${done + 1} of ${plan.chapters.size}",
+    val doneSet = remember(plan.id, dataVersion) { prefs.getStringSet("plan-completed-${plan.id}", emptySet()).orEmpty() }
+    val done = plan.daysDone(doneSet)
+    val next = plan.nextDay(doneSet)
+    NavRow(plan.title, if (next == null) "Plan complete" else "Day ${next + 1}: ${edition?.let { dayLabel(plan.days[next], it) } ?: ""}",
         Icons.Outlined.Checklist, trailing = {
-            CircularProgressIndicator(progress = { done / plan.chapters.size.toFloat() }, Modifier.size(28.dp), strokeWidth = 3.dp,
+            CircularProgressIndicator(progress = { done / plan.days.size.toFloat() }, Modifier.size(28.dp), strokeWidth = 3.dp,
                 color = extras.lamp, trackColor = MaterialTheme.colorScheme.surfaceVariant)
         }) { openRoute(Route.PLANS) }
 
@@ -90,5 +102,6 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
     NavRow(if (published != null) "Today’s order of service" else "Plan a service",
         if (published != null) "Follow along step by step" else "Readings, songs and who leads each part",
         Icons.Outlined.Church) { openRoute(Route.CHURCH) }
+    NavRow("My notes", "Notes, highlights and bookmarks in every Bible", Icons.Outlined.EditNote) { openRoute(Route.NOTES) }
     NavRow("Open the Bible", "${edition?.language ?: ""} ${edition?.title ?: ""}".trim(), Icons.AutoMirrored.Outlined.MenuBook) { openRoute(Route.BIBLE) }
 }

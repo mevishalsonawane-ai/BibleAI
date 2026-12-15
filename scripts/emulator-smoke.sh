@@ -22,8 +22,14 @@ adb exec-out screencap -p > "$out/00-first-launch.png"
 adb shell uiautomator dump /sdcard/window.xml >/dev/null && adb pull /sdcard/window.xml "$out/first-launch.xml" >/dev/null
 grep -q 'Divine Harmony' "$out/first-launch.xml"
 
+d0=$(date +%F); d1=$(date -d yesterday +%F); d2=$(date -d '2 days ago' +%F)
+SAMPLE="<string name=\"note-engwebp-PSA 23:4\">Read at grandmother's bedside. Comfort in the valley.</string>
+<set name=\"hlc-engwebp\"><string>PSA 23:5=1</string></set>
+<set name=\"read-days\"><string>$d0</string><string>$d1</string><string>$d2</string></set>
+<string name=\"active-reading-plan\">year</string>
+<set name=\"plan-completed-year\"><string>GEN 1</string><string>GEN 2</string><string>GEN 3</string></set>"
 prefs() { # $1 language, $2 theme, $3 extra preference XML
-  printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<string name="content-language">%s</string>\n<string name="theme">%s</string>\n<string name="position-engwebp">PSA 23:4</string>\n<set name="highlights-engwebp"><string>PSA 23:1</string></set>\n<set name="marks-engwebp"><string>PSA 23:6</string></set>\n%s\n</map>\n' "$1" "$2" "${3:-}" > /tmp/p.xml
+  printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<string name="content-language">%s</string>\n<string name="theme">%s</string>\n<string name="position-engwebp">PSA 23:4</string>\n<set name="highlights-engwebp"><string>PSA 23:1</string><string>PSA 23:5</string></set>\n<set name="marks-engwebp"><string>PSA 23:6</string></set>\n%s\n</map>\n' "$1" "$2" "$SAMPLE${3:-}" > /tmp/p.xml
   adb push /tmp/p.xml /data/local/tmp/p.xml >/dev/null
   adb shell chmod 644 /data/local/tmp/p.xml
   adb shell am force-stop $pkg
@@ -36,9 +42,19 @@ shot() { # $1 name, $2 route
   adb exec-out screencap -p > "$out/$1.png"
 }
 
+tap_desc() { # taps the element whose content-desc is $1
+  adb shell uiautomator dump /sdcard/w.xml >/dev/null && adb pull /sdcard/w.xml /tmp/w.xml >/dev/null
+  local b; b=$(grep -o "content-desc=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" /tmp/w.xml | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' || true)
+  [ -n "$b" ] || { echo "not found: $1"; return 0; }
+  local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<<"$(echo "$b" | tr -d '[]' | tr ',' ' ')"
+  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+}
+
 prefs en LIGHT
-for r in today bible songs study church plans settings; do shot "en-$r" "$r"; done
+for r in today bible songs study church plans settings notes; do shot "en-$r" "$r"; done
+shot en-today today; tap_desc "Share verse as an image"; sleep 4; adb exec-out screencap -p > "$out/en-verse-card.png"
 prefs hi LIGHT;  shot hi-today today; shot hi-bible bible
+shot hi-today today; tap_desc "Share verse as an image"; sleep 4; adb exec-out screencap -p > "$out/hi-verse-card.png"
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
 prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; shot en-church-groups-dark church
 
