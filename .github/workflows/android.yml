@@ -25,6 +25,8 @@ jobs:
           key: content-${{ hashFiles('scripture/editions.json', 'scripture/fonts.json') }}
       - name: Probe scripture source
         run: curl -sS -o /dev/null -w 'ebible.org status %{http_code}\n' -A 'DivineHarmonyBuild/1.0' https://ebible.org/Scriptures/engwebp_vpl.zip || true
+      - name: Resolved on-device AI runtime
+        run: gradle -q :app:dependencyInsight --dependency litertlm-android --configuration debugRuntimeClasspath | head -20 || true
       - run: gradle lintDebug testDebugUnitTest assembleDebug --stacktrace
       - run: python3 scripts/test_scripture.py
       - uses: actions/upload-artifact@v4
