@@ -12,7 +12,8 @@ Reviewed: cycle 2's changes (chapter swipe, recent searches, plan reminder, pray
 3. "Add to service" forgot it had been pressed once you left the song, so a second tap listed the song twice. It now checks the draft service (`songInService`) and does not add duplicates.
 4. Presentation: the saved slide number could point past the end of a song that had since been edited (a crash). It is now kept inside the song.
 5. Presentation (found in the screenshots, also true before this cycle): on Android 15 the full-screen dialog starts below the status bar but keeps the full screen height, so Close / Previous / Next were off the bottom of the screen. Setting the dialog edge to edge or resizing its window did not help on the emulator; the presentation now measures the visible display frame and sizes itself to it (`visibleHeight`).
-6. Song search compiled three regular expressions per song on every keystroke; they are compiled once, and an empty search skips the work.
+6. Presentation: Close and Previous were teal on the indigo stage (poor contrast); they now use the stage's light text colour.
+7. Song search compiled three regular expressions per song on every keystroke; they are compiled once, and an empty search skips the work.
 Cycle 2 code re-read with no new problems found (swipe state, recent-search persistence, reminder action intent).
 
 **Enhancements**

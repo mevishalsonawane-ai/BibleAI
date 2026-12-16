@@ -144,9 +144,12 @@ fun WorshipDisplay(prefs: SharedPreferences, song: WorshipSong, mode: String, cl
                 if (index == 0 && slides.size > 1) Text(t("Tap the right side or swipe for the next slide."),
                     style = MaterialTheme.typography.bodySmall, color = LocalHarmony.current.onHero.copy(alpha = 0.75f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = close) { Text(t("Close")) }
+                    // Teal text on the indigo stage was hard to read; light text keeps Close and Previous legible.
+                    val onStage = ButtonDefaults.textButtonColors(contentColor = LocalHarmony.current.onHero,
+                        disabledContentColor = LocalHarmony.current.onHero.copy(alpha = 0.45f))
+                    TextButton(onClick = close, colors = onStage) { Text(t("Close")) }
                     Spacer(Modifier.weight(1f))
-                    TextButton(enabled = index > 0, onClick = { go(-1) }) { Text(t("Previous")) }
+                    TextButton(enabled = index > 0, onClick = { go(-1) }, colors = onStage) { Text(t("Previous")) }
                     Button(enabled = index < slides.lastIndex, onClick = { go(1) }) { Text(t("Next")) }
                 }
             }
