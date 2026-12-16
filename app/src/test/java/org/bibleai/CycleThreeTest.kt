@@ -97,6 +97,12 @@ class PresentationTest {
         assertEquals(0, nextSlide(0, 1, 0))
     }
 
+    @Test fun visibleHeightStopsAtTheNavigationBar() {
+        // Dialog window placed under a 136 px status bar; the visible frame ends at 2337 px above the navigation bar.
+        assertEquals(2201, visibleHeight(2337, 136))
+        assertEquals(0, visibleHeight(100, 200))
+    }
+
     @Test fun clickerKeysTurnSlides() {
         // Android key codes: PAGE_DOWN 93, DPAD_RIGHT 22, SPACE 62, MEDIA_NEXT 87; PAGE_UP 92, DPAD_LEFT 21, MEDIA_PREVIOUS 88; A 29.
         listOf(93, 22, 62, 87).forEach { assertEquals(1, slideStepForKey(it)) }

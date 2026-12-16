@@ -21,6 +21,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
@@ -29,9 +30,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogWindowProvider
-import android.view.ViewGroup
-import android.view.WindowManager
 import androidx.compose.ui.window.DialogProperties
 
 fun worshipSlides(song: WorshipSong, mode: String): List<String> {
@@ -61,6 +59,9 @@ private const val PRESENT_SIZE_MAX = 58
 /** One step larger (+1) or smaller (-1) lyric text on the presentation screen, within readable limits. */
 fun presentTextSize(current: Int, step: Int): Int = (current + step * 4).coerceIn(PRESENT_SIZE_MIN, PRESENT_SIZE_MAX)
 
+/** Height in pixels from a window's top on screen to the bottom of the visible display frame (above the navigation bar). */
+fun visibleHeight(frameBottom: Int, windowTop: Int): Int = (frameBottom - windowTop).coerceAtLeast(0)
+
 /** The slide after moving [step] from [index], kept inside the song. */
 fun nextSlide(index: Int, step: Int, count: Int): Int = (index + step).coerceIn(0, (count - 1).coerceAtLeast(0))
 
@@ -87,14 +88,16 @@ fun WorshipDisplay(prefs: SharedPreferences, song: WorshipSong, mode: String, cl
     val focus = remember { FocusRequester() }
     val swipeDistance = with(LocalDensity.current) { 72.dp.toPx() }
 
-    Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val view = LocalView.current
-        // Make the dialog window cover the whole screen (not just from below the status bar at full height),
-        // so the buttons at the bottom stay visible; safeDrawingPadding keeps the content clear of the bars.
-        val window = (view.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            window?.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+        // On some Android versions the full-screen dialog starts below the status bar but keeps the full screen
+        // height, so its bottom edge (with the slide buttons) is off screen. Measure what is really visible.
+        var visiblePx by remember { mutableIntStateOf(0) }
+        fun measureVisible() {
+            val frame = android.graphics.Rect(); view.getWindowVisibleDisplayFrame(frame)
+            val at = IntArray(2); view.getLocationOnScreen(at)
+            val h = visibleHeight(frame.bottom, at[1])
+            if (h > 0 && h != visiblePx) visiblePx = h
         }
         DisposableEffect(view) {
             val previous = view.keepScreenOn
@@ -102,7 +105,9 @@ fun WorshipDisplay(prefs: SharedPreferences, song: WorshipSong, mode: String, cl
             onDispose { view.keepScreenOn = previous }
         }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-        Surface(Modifier.fillMaxSize().focusRequester(focus).focusable()
+        Surface(Modifier.fillMaxWidth().then(if (visiblePx > 0) Modifier.height(with(LocalDensity.current) { visiblePx.toDp() }) else Modifier.fillMaxHeight())
+            .onGloballyPositioned { measureVisible() }
+            .focusRequester(focus).focusable()
             .onPreviewKeyEvent { e ->
                 val step = slideStepForKey(e.key.nativeKeyCode)
                 if (step != 0 && e.type == KeyEventType.KeyDown) go(step)
