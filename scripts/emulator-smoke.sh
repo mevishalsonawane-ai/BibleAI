@@ -19,10 +19,21 @@ sleep 10
 adb shell pidof $pkg > "$out/pid.txt"
 test -s "$out/pid.txt"
 adb exec-out screencap -p > "$out/00-first-launch.png"
-for attempt in 1 2 3 4; do
+# The emulator's own launcher sometimes freezes and covers the app with an "isn't responding" dialog.
+dismiss_system_dialog() {
+  local b; b=$(grep -o 'text="\(Wait\|Close app\)"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$1" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' || true)
+  [ -n "$b" ] || return 0
+  local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<<"$(echo "$b" | tr -d '[]' | tr ',' ' ')"
+  echo "Dismissing a system 'not responding' dialog"
+  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+  sleep 2
+  adb shell am start -W -n $pkg/.MainActivity >/dev/null
+}
+for attempt in 1 2 3 4 5 6; do
   adb shell uiautomator dump /sdcard/window.xml >/dev/null && adb pull /sdcard/window.xml "$out/first-launch.xml" >/dev/null
   grep -q 'Divine Harmony' "$out/first-launch.xml" && break
-  [ $attempt = 4 ] && { echo 'First launch did not show Divine Harmony'; exit 1; }
+  [ $attempt = 6 ] && { echo 'First launch did not show Divine Harmony'; exit 1; }
+  grep -q "isn't responding" "$out/first-launch.xml" && dismiss_system_dialog "$out/first-launch.xml"
   sleep 5
 done
 
