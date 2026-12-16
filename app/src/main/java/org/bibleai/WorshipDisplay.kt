@@ -84,7 +84,9 @@ fun WorshipDisplay(prefs: SharedPreferences, song: WorshipSong, mode: String, cl
     val focus = remember { FocusRequester() }
     val swipeDistance = with(LocalDensity.current) { 72.dp.toPx() }
 
-    Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // Edge to edge: the dialog covers the whole screen and the content keeps clear of the system bars itself.
+    // (With the default, the window sat below the status bar at full height, so the buttons fell off the bottom.)
+    Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         DisposableEffect(view) {
             val previous = view.keepScreenOn

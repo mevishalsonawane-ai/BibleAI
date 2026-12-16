@@ -3,6 +3,26 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 3 — 17 Dec 2026
+Reviewed: cycle 2's changes (chapter swipe, recent searches, plan reminder, prayer and memory fixes) and, new this cycle, **songs and presentation** (`SongLibrary.kt`, `WorshipSong.kt`, `PersonalSongs.kt`, `WorshipDisplay.kt`).
+
+**Review findings (all fixed)**
+1. Lyrics: the Original / Roman / Both control showed nothing selected in Hindi and Marathi, because the saved English mode was looked up among the translated labels. It now compares the stored keys (`lyricModes`).
+2. One damaged personal song (a hand-edited or partly restored copy, or Roman lyrics that no longer line up) threw while the song library loaded, which stopped the app from opening at all. Damaged entries are now skipped (`parsePersonalSongs`); the other songs load.
+3. "Add to service" forgot it had been pressed once you left the song, so a second tap listed the song twice. It now checks the draft service (`songInService`) and does not add duplicates.
+4. Presentation: the saved slide number could point past the end of a song that had since been edited (a crash). It is now kept inside the song.
+5. Presentation (found in the screenshots): the full-screen dialog started below the status bar but kept the full screen height, so Close / Previous / Next were pushed off the bottom. The dialog is now edge to edge and pads itself clear of the system bars.
+6. Song search compiled three regular expressions per song on every keystroke; they are compiled once, and an empty search skips the work.
+Cycle 2 code re-read with no new problems found (swipe state, recent-search persistence, reminder action intent).
+
+**Enhancements**
+- *Memory verse games*: alongside Recall, **Fill in** blanks out a few words and offers choices for each, and **Word order** shuffles the verse into tiles to tap back in order. Repeated phrases are interchangeable; wrong answers are counted and announced to TalkBack. Works in every script (punctuation such as the danda is kept outside the word, vowel signs inside).
+- *Presentation*: A− / A+ lyric size (remembered), tap the right or left side or swipe to change slides, and presentation clickers / keyboards (Page Down/Up, arrows, space, media next/previous). Slide changes are announced to TalkBack.
+
+**Tests added:** `CycleThreeTest` (`MemoryGamesTest`, `PresentationTest`, `SongReviewTest`). Screenshots: memory Fill in and Word order (English, Marathi), presentation, Marathi lyrics.
+
+**Left / skipped:** Tamil, Telugu, Malayalam, Gujarati and Kannada interface translations were not taken this cycle: about 520 strings each should be written or checked by native speakers rather than machine-produced for a worship app. Church background notifications need WorkManager (a new dependency) and are next in line.
+
 ## Cycle 2 — 16 Dec 2026
 Reviewed: cycle 1's changes (reader search and read-alongside, store handles, church client, server) and, new this cycle, **plans, memory verses and the prayer journal**.
 
