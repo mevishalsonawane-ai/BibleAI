@@ -1,6 +1,12 @@
 package org.divineharmony.server
 
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.plugins.origin
+import io.ktor.server.plugins.ratelimit.RateLimit
+import io.ktor.server.plugins.ratelimit.RateLimitName
+import io.ktor.server.plugins.ratelimit.rateLimit
+import kotlin.time.Duration.Companion.seconds
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.*
 import io.ktor.server.engine.embeddedServer
@@ -16,7 +22,9 @@ import kotlinx.serialization.json.Json
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
     val store = Store(System.getenv("DATABASE") ?: "divine-harmony.db")
-    embeddedServer(Netty, port = port, host = "0.0.0.0") { divineHarmony(store) }.start(wait = true)
+    // Optional: when set, creating a church group requires this code, so a public server is not open to anyone.
+    val creationCode = System.getenv("GROUP_CREATION_CODE")?.takeIf { it.isNotBlank() }
+    embeddedServer(Netty, port = port, host = "0.0.0.0") { divineHarmony(store, creationCode) }.start(wait = true)
 }
 
 private fun clean(value: String, max: Int, what: String): String {
@@ -26,9 +34,23 @@ private fun clean(value: String, max: Int, what: String): String {
     return v
 }
 
-fun Application.divineHarmony(store: Store) {
+fun Application.divineHarmony(store: Store, creationCode: String? = null, signUpsPerMinute: Int = 20) {
     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; encodeDefaults = true }) }
     install(CallLogging)
+    // Sign-ups and invite codes are rate-limited per address, which also makes guessing codes impractical.
+    install(RateLimit) {
+        register(RateLimitName("auth")) {
+            rateLimiter(limit = signUpsPerMinute, refillPeriod = 60.seconds)
+            requestKey { call -> call.request.origin.remoteHost }
+        }
+    }
+    intercept(ApplicationCallPipeline.Plugins) {
+        val length = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        if (length != null && length > Policy.MAX_REQUEST_BYTES) {
+            call.respond(HttpStatusCode.PayloadTooLarge, ApiError("This request is too large."))
+            finish()
+        }
+    }
     install(StatusPages) {
         exception<ApiException> { call, e -> call.respond(HttpStatusCode.fromValue(e.status), ApiError(e.message ?: "Request failed.")) }
         exception<io.ktor.server.plugins.BadRequestException> { call, _ -> call.respond(HttpStatusCode.BadRequest, ApiError("The request was not understood.")) }
@@ -51,9 +73,15 @@ fun Application.divineHarmony(store: Store) {
     routing {
         get("/health") { call.respond(mapOf("status" to "ok")) }
         route("/v1") {
-            post("/users") {
-                val body = call.receive<RegisterRequest>()
-                call.respond(HttpStatusCode.Created, store.register(clean(body.name, Policy.MAX_NAME, "Your name")))
+            rateLimit(RateLimitName("auth")) {
+                post("/users") {
+                    val body = call.receive<RegisterRequest>()
+                    call.respond(HttpStatusCode.Created, store.register(clean(body.name, Policy.MAX_NAME, "Your name")))
+                }
+                post("/join") {
+                    val me = call.account()
+                    call.respond(store.join(call.receive<JoinRequest>().code, me.id))
+                }
             }
             get("/me") { call.respond(call.account()) }
             put("/me") {
@@ -64,11 +92,10 @@ fun Application.divineHarmony(store: Store) {
             get("/groups") { call.respond(store.groupsOf(call.account().id)) }
             post("/groups") {
                 val me = call.account()
-                call.respond(HttpStatusCode.Created, store.createGroup(me.id, clean(call.receive<CreateGroupRequest>().name, Policy.MAX_NAME, "Church name")))
-            }
-            post("/join") {
-                val me = call.account()
-                call.respond(store.join(call.receive<JoinRequest>().code, me.id))
+                val body = call.receive<CreateGroupRequest>()
+                if (creationCode != null && body.code?.trim() != creationCode)
+                    throw ApiException(403, "This server needs a group creation code. Ask the person who runs it.")
+                call.respond(HttpStatusCode.Created, store.createGroup(me.id, clean(body.name, Policy.MAX_NAME, "Church name")))
             }
             route("/groups/{group}") {
                 get("/members") {

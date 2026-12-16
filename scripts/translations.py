@@ -97,6 +97,17 @@ T = [
 ("First 50 verses", "पहले 50 वचन", "पहिली 50 वचने"),
 ("Reading", "पठन", "वाचन"),
 
+("Verse options", "वचन के विकल्प", "वचनाचे पर्याय"),
+("Read alongside", "साथ में पढ़ें", "सोबत वाचा"),
+("Show a second Bible under each verse.", "हर वचन के नीचे दूसरी बाइबल दिखाएँ।", "प्रत्येक वचनाखाली दुसरे बायबल दाखवा."),
+("Second Bible", "दूसरी बाइबल", "दुसरे बायबल"),
+("None", "कोई नहीं", "काहीही नाही"),
+("Old Testament", "पुराना नियम", "जुना करार"),
+("1 verse", "1 वचन", "1 वचन"),
+("{0} verses", "{0} वचन", "{0} वचने"),
+("This address is not a Divine Harmony church server.", "यह पता Divine Harmony कलीसिया सर्वर का नहीं है।", "हा पत्ता Divine Harmony मंडळी सर्व्हरचा नाही."),
+("Creation code, if your server needs one", "निर्माण कोड, यदि सर्वर माँगे", "निर्मिती कोड, सर्व्हरला लागत असल्यास"),
+
 # Passage picker
 ("Book", "पुस्तक", "पुस्तक"),
 ("Chapter", "अध्याय", "अध्याय"),

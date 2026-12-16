@@ -53,6 +53,11 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         panel = ""
     }
     val result = scriptureResult(ed.id, book, chapter) { store.chapter(ed, book, chapter) }
+    // Read alongside: an optional second Bible shown under each verse.
+    var secondId by rememberSaveable { mutableStateOf(prefs.getString("second-edition", null)) }
+    val second = editions.firstOrNull { it.id == secondId && it.id != ed.id }
+    val secondRows = scriptureResult(second?.id, book, chapter) { second?.let { store.chapter(it, book, chapter) }.orEmpty() }
+    val alongside = remember(result, secondRows) { alignVerses(result?.getOrNull().orEmpty(), secondRows?.getOrNull().orEmpty()) }
     val rows = result?.getOrNull().orEmpty()
     val selected = rows.find { it.verse == label } ?: rows.find { overlaps(it.verse, label) } ?: rows.firstOrNull()
     val state = rememberLazyListState()
@@ -91,11 +96,12 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 items(rows, key = { it.key }) { row ->
                     val current = row == selected
                     val marked = row.key in highlights
+                    // The verse text itself stays readable to TalkBack; the click label says what tapping does.
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-                        .clickable { label = row.verse; panel = "Verse" }
-                        .semantics { contentDescription = t("Verse {0}", row.verse) }
+                        .clickable(onClickLabel = t("Verse options")) { label = row.verse; panel = "Verse" }
                         .padding(vertical = 4.dp)) {
                         if (current) LampBar() else Spacer(Modifier.width(3.dp))
+                        Column(Modifier.padding(start = 12.dp, end = 4.dp)) {
                         Text(buildAnnotatedString {
                             withStyle(SpanStyle(color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold, fontSize = (font * 0.62f).sp)) {
                                 append(row.verse); append("  ")
@@ -103,7 +109,12 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                             if (marked) withStyle(SpanStyle(background = extras.highlights[colours[row.key] ?: 0], color = extras.onHighlight)) { append(row.text) }
                             else append(row.text)
                             if (row.key in bookmarks) withStyle(SpanStyle(color = extras.lamp)) { append("  ◆") }
-                        }, style = readingStyle(ed.languageTag, font), modifier = Modifier.padding(start = 12.dp, end = 4.dp))
+                        }, style = readingStyle(ed.languageTag, font))
+                        if (second != null) alongside[row.key]?.let { other ->
+                            Text(other, style = readingStyle(second.languageTag, (font * 0.82f).toInt()), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
+                        }
+                        }
                     }
                 }
                 item {
@@ -206,6 +217,15 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         }
         "Listen" -> if (selected != null) Sheet(t("Listen"), close) { ListenToPassage(ed, rows, selected) }
         "Tools" -> Sheet(t("Reading"), close) {
+            Text(t("Read alongside"), style = MaterialTheme.typography.titleMedium)
+            Text(t("Show a second Bible under each verse."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val others = editions.filter { it.id != ed.id }
+            Choice(t("Second Bible"), listOf(t("None")) + others.map { "${it.language} · ${editionLabel(it)}" },
+                second?.let { "${it.language} · ${editionLabel(it)}" } ?: t("None")) { i ->
+                secondId = if (i == 0) null else others[i - 1].id
+                prefs.edit().apply { if (secondId == null) remove("second-edition") else putString("second-edition", secondId) }.apply()
+            }
+            Spacer(Modifier.height(12.dp))
             Text(t("Text size"), style = MaterialTheme.typography.titleMedium)
             Slider(value = font.toFloat(), onValueChange = { font = kotlin.math.round(it).toInt() }, valueRange = 16f..32f, steps = 15,
                 onValueChangeFinished = { prefs.edit().putInt("reader-size", font).apply() })
@@ -222,7 +242,8 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 NavRow(ed.books[ref.substringBefore(" ")]?.first.orEmpty() + " " + ref.substringAfter(" "), v.toString().take(80)) { go(ref); panel = "Note" }
             }
             SectionTitle(t("About this Bible"))
-            Text(remember(ed) { runCatching { store.notice(ed) }.getOrDefault("") }, style = MaterialTheme.typography.bodySmall)
+            val notice = scriptureResult(ed.id, "notice") { store.notice(ed) }
+            Text(notice?.getOrNull().orEmpty(), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -233,24 +254,53 @@ fun editionLabel(ed: Edition) = if (ed.languageTag == "en") "WEB ${if (ed.canon 
 private fun ScriptureSearch(store: ScriptureStore, ed: Edition, go: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable(ed.id) { mutableStateOf("") }
+    var scope by rememberSaveable { mutableStateOf(SearchScope.ALL) }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("Words in the verse")) },
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (query.isNotBlank()) search = query.trim() }),
         trailingIcon = { IconButton(enabled = query.isNotBlank(), onClick = { search = query.trim() }) { Icon(Icons.Outlined.Search, t("Search")) } })
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(SearchScope.ALL to t("Whole Bible"), SearchScope.OLD to t("Old Testament"), SearchScope.NEW to t("New Testament")).forEach { (value, label) ->
+            FilterChip(scope == value, { scope = value }, label = { Text(label) })
+        }
+    }
     if (search.isNotEmpty()) {
-        val matches = scriptureResult(ed.id, search) { store.search(ed, search) }
+        val matches = scriptureResult(ed.id, search, scope) { store.search(ed, search, scope) }
+        val mark = LocalHarmony.current.highlights[1]
         when {
             matches == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
             matches.isFailure -> Text(t("Search is unavailable for this Bible."))
             else -> {
                 val hits = matches.getOrThrow()
-                Text(if (hits.isEmpty()) t("No verses contain “{0}”.", search) else if (hits.size == 50) t("First 50 verses") else "${hits.size} verses",
+                Text(when { hits.isEmpty() -> t("No verses contain “{0}”.", search); hits.size == 50 -> t("First 50 verses")
+                    hits.size == 1 -> t("1 verse"); else -> t("{0} verses", hits.size) },
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 hits.forEach { hit ->
-                    NavRow("${ed.books[hit.book]?.first} ${hit.chapter}:${hit.verse}", hit.text.take(140),
-                        titleStyle = MaterialTheme.typography.titleSmall.copy(fontFamily = contentFont(ed.languageTag))) { go(hit.key) }
+                    Surface(onClick = { go(hit.key) }, color = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(vertical = 8.dp)) {
+                            Text("${ed.books[hit.book]?.first} ${hit.chapter}:${hit.verse}", style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.tertiary, fontFamily = contentFont(ed.languageTag))
+                            val (snippet, at) = searchSnippet(hit.text, search)
+                            Text(buildAnnotatedString {
+                                append(snippet)
+                                if (at >= 0) addStyle(SpanStyle(background = mark, color = LocalHarmony.current.onHighlight), at, at + search.length)
+                            }, style = readingStyle(ed.languageTag, 16))
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+/** A window of the verse around the first match, and where the match starts in it (-1 if not found). */
+fun searchSnippet(text: String, term: String, radius: Int = 70): Pair<String, Int> {
+    val i = text.lowercase().indexOf(term.lowercase())
+    if (i < 0) return text.take(radius * 2) to -1
+    val start = (i - radius).coerceAtLeast(0).let { s -> text.lastIndexOf(' ', s).takeIf { it in 0 until i }?.plus(1) ?: s }
+    val end = (i + term.length + radius).coerceAtMost(text.length)
+    val prefix = if (start > 0) "…" else ""
+    return prefix + text.substring(start, end) + (if (end < text.length) "…" else "") to prefix.length + i - start
 }
 
 fun overlaps(first: String, second: String): Boolean {

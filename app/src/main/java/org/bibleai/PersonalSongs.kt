@@ -41,8 +41,16 @@ fun readSongLibrary(prefs: SharedPreferences): Map<String,WorshipSong> {
     migratePersonalSongs(prefs.getString(LEGACY_SONGS, null), prefs.getString(PERSONAL_SONGS, null)) { UUID.randomUUID().toString() }
         ?.let { prefs.edit().putString(PERSONAL_SONGS, it).remove(LEGACY_SONGS).apply() }
     val entries = JSONObject(prefs.getString(PERSONAL_SONGS,"{}") ?: "{}")
-    return songs + entries.keys().asSequence().associateWith { id -> songFrom(id, entries.getJSONObject(id)) }
+    val catalog = songs + entries.keys().asSequence().associateWith { id -> songFrom(id, entries.getJSONObject(id)) }
+    val favorites = prefs.getStringSet("favorite-songs", emptySet()).orEmpty()
+    val repaired = repairFavorites(favorites, catalog)
+    if (repaired != favorites) prefs.edit().putStringSet("favorite-songs", repaired).apply()
+    return catalog
 }
+
+/** Saved songs used to be stored by title; point each title at the song's id, and drop songs that no longer exist. */
+fun repairFavorites(favorites: Set<String>, catalog: Map<String, WorshipSong>): Set<String> =
+    favorites.mapNotNull { key -> if (key in catalog) key else catalog.values.firstOrNull { it.title == key }?.id }.toSet()
 
 fun savePersonalSong(prefs: SharedPreferences, song: WorshipSong): WorshipSong {
     val saved = if (song.personal) song else song.copy(id = PERSONAL_PREFIX + UUID.randomUUID())

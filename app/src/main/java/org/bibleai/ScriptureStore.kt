@@ -52,24 +52,34 @@ class ScriptureStore(private val context: Context) {
         return file
     }
 
-    private fun read(edition: Edition, where: String, args: Array<String>): List<Passage> {
-        val path = installed(edition).absolutePath
-        return SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-            db.rawQuery("SELECT book, chapter, label, text FROM verse $where", args).use { rows ->
-                buildList {
-                    while (rows.moveToNext()) add(Passage(rows.getString(0), rows.getInt(1),
-                        rows.getString(2), rows.getString(3).trimEnd()))
-                }
+    // Read-only handles stay open for the life of the store; SQLite allows concurrent readers.
+    private val handles = HashMap<String, SQLiteDatabase>()
+
+    @Synchronized private fun database(edition: Edition): SQLiteDatabase =
+        handles[edition.id]?.takeIf { it.isOpen } ?: SQLiteDatabase.openDatabase(installed(edition).absolutePath, null,
+            SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS).also { handles[edition.id] = it }
+
+    private fun read(edition: Edition, where: String, args: Array<String>): List<Passage> =
+        database(edition).rawQuery("SELECT book, chapter, label, text FROM verse $where", args).use { rows ->
+            buildList {
+                while (rows.moveToNext()) add(Passage(rows.getString(0), rows.getInt(1),
+                    rows.getString(2), rows.getString(3).trimEnd()))
             }
         }
-    }
 
     fun chapter(edition: Edition, book: String, chapter: Int) =
         read(edition, "WHERE book=? AND chapter=? ORDER BY rowid", arrayOf(book, chapter.toString()))
 
-    fun search(edition: Edition, query: String): List<Passage> {
+    fun search(edition: Edition, query: String, scope: SearchScope = SearchScope.ALL): List<Passage> {
         val term = scriptureSearchTerm(query) ?: return emptyList()
-        return read(edition, "WHERE instr(lower(text),lower(?))>0 ORDER BY rowid LIMIT 50", arrayOf(term))
+        val nt = protestantCanon.drop(newTestamentStart).map { it.first }
+        val inList = nt.joinToString(",") { "?" }
+        val (filter, args) = when (scope) {
+            SearchScope.ALL -> "" to emptyList()
+            SearchScope.NEW -> " AND book IN ($inList)" to nt
+            SearchScope.OLD -> " AND book NOT IN ($inList)" to nt
+        }
+        return read(edition, "WHERE instr(lower(text),lower(?))>0$filter ORDER BY rowid LIMIT 50", (listOf(term) + args).toTypedArray())
     }
 
     fun study(edition: Edition, question: String): List<Passage> {
@@ -86,6 +96,15 @@ class ScriptureStore(private val context: Context) {
             .toString().trim() + "\nhttps://ebible.org/Scriptures/${edition.id}_vpl.zip" +
             if (edition.id.startsWith("eng")) "" else "\nhttps://creativecommons.org/licenses/by-sa/4.0/"
     }
+}
+
+enum class SearchScope { ALL, OLD, NEW }
+
+/** The verses of [secondary] that belong beside each verse of [primary], keyed by the primary verse. Each secondary verse is shown once. */
+fun alignVerses(primary: List<Passage>, secondary: List<Passage>): Map<String, String> {
+    val out = LinkedHashMap<String, StringBuilder>()
+    secondary.forEach { s -> primary.firstOrNull { overlaps(it.verse, s.verse) }?.let { p -> out.getOrPut(p.key) { StringBuilder() }.let { b -> if (b.isNotEmpty()) b.append(' '); b.append(s.text) } } }
+    return out.mapValues { it.value.toString() }
 }
 
 internal fun installedDatabaseName(edition: Edition) = "v1-${edition.id}-${edition.revision}.db"

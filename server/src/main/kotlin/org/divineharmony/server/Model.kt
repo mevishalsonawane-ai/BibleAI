@@ -26,11 +26,13 @@ object Policy {
     const val MAX_NAME = 80
     const val MAX_TITLE = 140
     const val MAX_BODY = 20_000
+    /** Requests larger than this are refused before they are read. */
+    const val MAX_REQUEST_BYTES = 64 * 1024L
 }
 
 @Serializable data class RegisterRequest(val name: String)
 @Serializable data class Account(val id: Long, val name: String, val token: String? = null)
-@Serializable data class CreateGroupRequest(val name: String)
+@Serializable data class CreateGroupRequest(val name: String, val code: String? = null)
 @Serializable data class GroupSummary(val id: Long, val name: String, val role: Role, val status: Status)
 @Serializable data class Invite(val code: String, val expiresAt: Long, val usesLeft: Int)
 @Serializable data class JoinRequest(val code: String)

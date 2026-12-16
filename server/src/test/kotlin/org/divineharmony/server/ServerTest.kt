@@ -85,6 +85,25 @@ class ServerTest {
         assertEquals(HttpStatusCode.NoContent, client.send("DELETE", "/v1/groups/${group.id}/posts/${mine.id}", member.token).status)
     }
 
+    @Test fun groupCreationCanRequireACode() = testApplication {
+        application { divineHarmony(Store("jdbc:sqlite::memory:"), creationCode = "grace-2026") }
+        val client = createClient { install(ContentNegotiation) { json() } }
+        val pastor = client.register("Pastor")
+        assertEquals(HttpStatusCode.Forbidden, client.send("POST", "/v1/groups", pastor.token, CreateGroupRequest("Grace")).status)
+        assertEquals(HttpStatusCode.Forbidden, client.send("POST", "/v1/groups", pastor.token, CreateGroupRequest("Grace", "wrong")).status)
+        assertEquals(HttpStatusCode.Created, client.send("POST", "/v1/groups", pastor.token, CreateGroupRequest("Grace", "grace-2026")).status)
+    }
+
+    @Test fun signUpsAreRateLimitedAndLargeRequestsRefused() = testApplication {
+        application { divineHarmony(Store("jdbc:sqlite::memory:"), signUpsPerMinute = 3) }
+        val client = createClient { install(ContentNegotiation) { json() } }
+        val codes = (1..4).map { client.send("POST", "/v1/users", null, RegisterRequest("Person $it")).status }
+        assertEquals(listOf(HttpStatusCode.Created, HttpStatusCode.Created, HttpStatusCode.Created, HttpStatusCode.TooManyRequests), codes)
+        val big = client.request("/v1/me") { method = io.ktor.http.HttpMethod.Put; contentType(ContentType.Application.Json)
+            setBody("{\"name\":\"" + "a".repeat(70_000) + "\"}") }
+        assertEquals(HttpStatusCode.PayloadTooLarge, big.status)
+    }
+
     @Test fun theLastAdminCannotLeaveOrBeDemoted() = testApplication {
         val client = api()
         val pastor = client.register("Pastor")

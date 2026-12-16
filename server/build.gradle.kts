@@ -11,6 +11,7 @@ dependencies {
     implementation("io.ktor:ktor-server-content-negotiation-jvm:$ktor")
     implementation("io.ktor:ktor-server-status-pages-jvm:$ktor")
     implementation("io.ktor:ktor-server-call-logging-jvm:$ktor")
+    implementation("io.ktor:ktor-server-rate-limit-jvm:$ktor")
     implementation("io.ktor:ktor-serialization-kotlinx-json-jvm:$ktor")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.xerial:sqlite-jdbc:3.47.1.0")

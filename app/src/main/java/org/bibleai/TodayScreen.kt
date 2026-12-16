@@ -87,7 +87,7 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
     val now = remember { System.currentTimeMillis() }
     var news by remember { mutableStateOf(churchHighlight(church.cachedPosts(), now)) }
     LaunchedEffect(Unit) {
-        if (church.signedIn && church.cachedGroup > 0) runCatching { church.posts(church.cachedGroup) }.onSuccess { news = churchHighlight(it, now) }
+        if (church.signedIn && church.cachedGroup > 0 && church.newsIsStale(now)) runCatching { church.posts(church.cachedGroup) }.onSuccess { news = churchHighlight(it, now) }
     }
     news?.let { post ->
         SectionTitle(t("From your church"))

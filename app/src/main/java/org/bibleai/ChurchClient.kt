@@ -48,6 +48,8 @@ fun churchHighlight(posts: List<ChurchPost>, now: Long): ChurchPost? =
 
 class ChurchException(message: String) : Exception(message)
 
+internal fun looksLikeJson(text: String) = text.trimStart().let { it.isEmpty() || it.startsWith("{") || it.startsWith("[") }
+
 /** Accepts https anywhere; plain http only for a server on this phone's emulator host or the device itself. */
 fun normalizeServerUrl(input: String): String? {
     val text = input.trim().trimEnd('/').let { if ("://" in it) it else "https://$it" }
@@ -89,6 +91,8 @@ class ChurchClient(context: Context) {
                 val code = connection.responseCode
                 val text = (if (code < 400) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (code >= 400) throw parseError(code, text)
+                // A wrong address or a Wi-Fi sign-in page answers with HTML, not our JSON.
+                if (!looksLikeJson(text)) throw ChurchException(t("This address is not a Divine Harmony church server."))
                 text
             } catch (e: IOException) {
                 throw ChurchException(t("Could not reach the church server. Check the address and your internet connection."))
@@ -105,7 +109,8 @@ class ChurchClient(context: Context) {
     fun signOut() = prefs.edit().clear().apply()
 
     suspend fun groups(): List<ChurchGroup> = JSONArray(call("GET", "/v1/groups")).objects().map(::group)
-    suspend fun createGroup(name: String) = group(JSONObject(call("POST", "/v1/groups", JSONObject().put("name", name.trim()))))
+    suspend fun createGroup(name: String, code: String = "") = group(JSONObject(call("POST", "/v1/groups",
+        JSONObject().put("name", name.trim()).apply { if (code.isNotBlank()) put("code", code.trim()) })))
     suspend fun join(code: String) = group(JSONObject(call("POST", "/v1/join", JSONObject().put("code", code.trim()))))
     suspend fun invite(group: Long) = JSONObject(call("POST", "/v1/groups/$group/invites")).let { ChurchInvite(it.getString("code"), it.getLong("expiresAt")) }
     suspend fun members(group: Long) = JSONArray(call("GET", "/v1/groups/$group/members")).objects().map {
@@ -116,12 +121,15 @@ class ChurchClient(context: Context) {
     suspend fun posts(group: Long): List<ChurchPost> {
         val text = call("GET", "/v1/groups/$group/posts")
         val list = decodePosts(text)
-        prefs.edit().putString("posts-cache", encodePosts(list)).putLong("posts-group", group).apply()
+        prefs.edit().putString("posts-cache", encodePosts(list)).putLong("posts-group", group)
+            .putLong("posts-fetched", System.currentTimeMillis()).apply()
         return list
     }
     /** Last fetched posts, for showing church news offline. */
     fun cachedPosts(): List<ChurchPost> = runCatching { decodePosts(prefs.getString("posts-cache", null)) }.getOrDefault(emptyList())
     val cachedGroup: Long get() = prefs.getLong("posts-group", -1)
+    /** Today refreshes church news at most this often, so switching tabs doesn't hit the network. */
+    fun newsIsStale(now: Long) = now - prefs.getLong("posts-fetched", 0L) > 15 * 60_000L
     suspend fun publish(group: Long, kind: String, title: String, body: String) {
         call("POST", "/v1/groups/$group/posts", JSONObject().put("kind", kind).put("title", title).put("body", body))
     }

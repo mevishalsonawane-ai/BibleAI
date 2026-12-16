@@ -22,6 +22,8 @@ import java.io.File
  */
 object LocalModel {
     private val lock = Mutex()
+    /** Held for the whole of a generation, so the engine is never closed while it is writing. */
+    private val inUse = Mutex()
     private var engine: Engine? = null
     private var loadedPath: String? = null
 
@@ -32,7 +34,7 @@ object LocalModel {
     val supportedDevice: Boolean get() = Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }
 
     suspend fun import(context: Context, uri: Uri, progress: (Long) -> Unit): Long = withContext(Dispatchers.IO) {
-        close()
+        inUse.withLock { close() }
         val target = file(context)
         target.parentFile?.mkdirs()
         val temp = File(target.parentFile, "import.tmp")
@@ -56,7 +58,7 @@ object LocalModel {
         } finally { temp.delete() }
     }
 
-    suspend fun remove(context: Context) = withContext(Dispatchers.IO) { close(); file(context).delete() }
+    suspend fun remove(context: Context) = withContext(Dispatchers.IO) { inUse.withLock { close(); file(context).delete() } }
 
     suspend fun close() = lock.withLock {
         runCatching { engine?.close() }
@@ -75,14 +77,16 @@ object LocalModel {
 
     /** Streams the reply text as it grows. Each emission is the full text so far. */
     fun answer(context: Context, prompt: String): Flow<String> = flow {
-        val conversation = ready(context).createConversation()
-        try {
-            val text = StringBuilder()
-            conversation.sendMessageAsync(prompt).collect { part ->
-                text.append(part.toString())
-                emit(text.toString())
-            }
-        } finally { runCatching { conversation.close() } }
+        inUse.withLock {
+            val conversation = ready(context).createConversation()
+            try {
+                val text = StringBuilder()
+                conversation.sendMessageAsync(prompt).collect { part ->
+                    text.append(part.toString())
+                    emit(text.toString())
+                }
+            } finally { runCatching { conversation.close() } }
+        }
     }.flowOn(Dispatchers.IO)
 
     private fun looksLikeModel(file: File): Boolean {

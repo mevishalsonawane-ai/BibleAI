@@ -113,10 +113,14 @@ private fun JoinOrCreate(client: ChurchClient, busy: Busy, act: (suspend () -> U
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
         Button(enabled = !busy.running && code.length >= 8, onClick = { act { joined(client.join(code)); code = "" } }) { Text(t("Join")) }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-        OutlinedTextField(newName, { newName = it.take(80) }, Modifier.weight(1f), singleLine = true, label = { Text(t("New church group name")) })
-        OutlinedButton(enabled = !busy.running && newName.isNotBlank(), onClick = { act { joined(client.createGroup(newName)); newName = "" } }) { Text(t("Start")) }
+    var creationCode by rememberSaveable { mutableStateOf("") }
+    OutlinedTextField(newName, { newName = it.take(80) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(t("New church group name")) })
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(creationCode, { creationCode = it.take(80) }, Modifier.weight(1f), singleLine = true,
+            label = { Text(t("Creation code, if your server needs one")) })
+        OutlinedButton(enabled = !busy.running && newName.isNotBlank(), onClick = { act { joined(client.createGroup(newName, creationCode)); newName = "" } }) { Text(t("Start")) }
     }
+
 }
 
 @OptIn(ExperimentalLayoutApi::class)
