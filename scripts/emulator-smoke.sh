@@ -81,7 +81,7 @@ tap_desc() { # taps the element whose content-desc is $1
 prefs en LIGHT
 for r in today bible songs study church plans settings notes prayer memory; do shot "en-$r" "$r"; done
 shot en-verse-card today card
-prefs hi LIGHT;  shot hi-today today; shot hi-bible bible
+prefs hi LIGHT '<string name="second-edition">engwebp</string>';  shot hi-today today; shot hi-bible bible
 shot hi-verse-card today card
 prefs mr LIGHT;  shot mr-today today; shot mr-church church; shot mr-settings settings; shot mr-study study
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
