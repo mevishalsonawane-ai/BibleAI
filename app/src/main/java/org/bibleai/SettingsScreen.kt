@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(prefs: SharedPreferences, edition: Edition?, languages: List<Edition>, themeMode: ThemeMode, uiChoice: String,
                    setUiLanguage: (String) -> Unit,
@@ -29,7 +30,11 @@ fun SettingsScreen(prefs: SharedPreferences, edition: Edition?, languages: List<
 
     SectionTitle(t("App language"))
     val uiOptions = listOf("auto", "en", "hi", "mr")
-    Segments(listOf(t("Match Bible"), "English", "हिन्दी", "मराठी"), uiOptions.indexOf(uiChoice).coerceAtLeast(0)) { setUiLanguage(uiOptions[it]) }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(t("Match Bible"), "English", "हिन्दी", "मराठी").forEachIndexed { i, label ->
+            FilterChip(uiOptions[i] == uiChoice || (i == 0 && uiChoice !in uiOptions), { setUiLanguage(uiOptions[i]) }, label = { Text(label) })
+        }
+    }
     Text(t("Menus, buttons and messages. The Bible and songs keep their own language."), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
 

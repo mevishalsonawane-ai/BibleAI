@@ -71,7 +71,8 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
         person = draft.getOrNull(index)?.person.orEmpty()
         sheet = "edit"
     }
-    Text("${draft.size} parts · ${if (published == null) "not shared yet" else if (draft != published) "changes not published" else "published on this phone"}",
+    Text(when { published == null -> t("{0} parts · not shared yet", draft.size)
+        draft != published -> t("{0} parts · changes not published", draft.size); else -> t("{0} parts · published on this phone", draft.size) },
         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { sheet = "activities" }) { Text(t("Add a part")) }
