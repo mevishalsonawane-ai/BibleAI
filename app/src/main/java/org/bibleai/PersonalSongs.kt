@@ -38,8 +38,9 @@ fun migratePersonalSongs(legacy: String?, current: String?, newId: () -> String)
 }
 
 fun readSongLibrary(prefs: SharedPreferences): Map<String,WorshipSong> {
-    migratePersonalSongs(prefs.getString(LEGACY_SONGS, null), prefs.getString(PERSONAL_SONGS, null)) { UUID.randomUUID().toString() }
-        ?.let { prefs.edit().putString(PERSONAL_SONGS, it).remove(LEGACY_SONGS).apply() }
+    // A damaged copy of either version is left in place rather than stopping the app from opening.
+    runCatching { migratePersonalSongs(prefs.getString(LEGACY_SONGS, null), prefs.getString(PERSONAL_SONGS, null)) { UUID.randomUUID().toString() } }
+        .getOrNull()?.let { prefs.edit().putString(PERSONAL_SONGS, it).remove(LEGACY_SONGS).apply() }
     val catalog = songs + parsePersonalSongs(prefs.getString(PERSONAL_SONGS, null))
     val favorites = prefs.getStringSet("favorite-songs", emptySet()).orEmpty()
     val repaired = repairFavorites(favorites, catalog)
