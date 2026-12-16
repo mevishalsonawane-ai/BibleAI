@@ -76,24 +76,24 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                         fontFamily = contentFont(ed.languageTag), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false))
                     Text(" $chapter", style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                    Icon(Icons.Filled.ArrowDropDown, "Choose passage")
+                    Icon(Icons.Filled.ArrowDropDown, t("Choose passage"))
                 }
             }
             TextButton(onClick = { panel = "Edition" }) { Text(editionLabel(ed), maxLines = 1) }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { panel = "Search" }) { Icon(Icons.Outlined.Search, "Search this Bible") }
-            IconButton(onClick = { panel = "Tools" }) { Icon(Icons.Outlined.Tune, "Reading tools") }
+            IconButton(onClick = { panel = "Search" }) { Icon(Icons.Outlined.Search, t("Search this Bible")) }
+            IconButton(onClick = { panel = "Tools" }) { Icon(Icons.Outlined.Tune, t("Reading tools")) }
         }
         when {
             result == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
-            result.isFailure -> EmptyState("This Bible could not be opened", "Free some storage space, then open the Bible again.")
+            result.isFailure -> EmptyState(t("This Bible could not be opened"), t("Free some storage space, then open the Bible again."))
             else -> LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
                 items(rows, key = { it.key }) { row ->
                     val current = row == selected
                     val marked = row.key in highlights
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
                         .clickable { label = row.verse; panel = "Verse" }
-                        .semantics { contentDescription = "Verse ${row.verse}" }
+                        .semantics { contentDescription = t("Verse {0}", row.verse) }
                         .padding(vertical = 4.dp)) {
                         if (current) LampBar() else Spacer(Modifier.width(3.dp))
                         Text(buildAnnotatedString {
@@ -109,10 +109,10 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         OutlinedButton(enabled = chapter > 1, onClick = { chapter--; label = "1" }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null); Text("Chapter ${chapter - 1}".takeIf { chapter > 1 } ?: "Previous")
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null); Text(t("Chapter {0}", chapter - 1).takeIf { chapter > 1 } ?: t("Previous"))
                         }
                         OutlinedButton(enabled = chapter < chapterCount, onClick = { chapter++; label = "1" }) {
-                            Text("Chapter ${chapter + 1}".takeIf { chapter < chapterCount } ?: "Next"); Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                            Text(t("Chapter {0}", chapter + 1).takeIf { chapter < chapterCount } ?: t("Next")); Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                         }
                     }
                 }
@@ -123,7 +123,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     val close = { panel = "" }
     when (panel) {
         "Navigate" -> PassagePicker(store, ed, editions.first(), book, chapter, selected?.verse ?: label, recent, close, ::go)
-        "Edition" -> Sheet("Choose a Bible", close) {
+        "Edition" -> Sheet(t("Choose a Bible"), close) {
             editions.groupBy { it.language }.forEach { (language, group) ->
                 Text(language, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontFamily = contentFont(group.first().languageTag), modifier = Modifier.padding(top = 8.dp))
@@ -136,7 +136,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 }
             }
         }
-        "Search" -> Sheet("Search ${ed.language}", close) { ScriptureSearch(store, ed, ::go) }
+        "Search" -> Sheet(t("Search {0}", ed.language), close) { ScriptureSearch(store, ed, ::go) }
         "Verse" -> if (selected != null) Sheet("${ed.books.getValue(book).first} $chapter:${selected.verse}", close) {
             Text(selected.text, style = readingStyle(ed.languageTag, 17), modifier = Modifier.padding(bottom = 8.dp))
             val key = selected.key
@@ -148,47 +148,47 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                         setHighlight(prefs, ed.id, key, i)
                         highlights = highlights + key; colours = highlightColours(prefs.all, ed.id) + (key to i); close()
                     }, shape = androidx.compose.foundation.shape.CircleShape, color = colour, modifier = Modifier.size(40.dp)
-                        .semantics { contentDescription = "Highlight ${highlightNames[i]}" },
+                        .semantics { contentDescription = t("Highlight {0}", t(highlightNames[i])) },
                         border = if (chosen) androidx.compose.foundation.BorderStroke(3.dp, extras.lamp) else null) {}
                 }
                 if (key in highlights) TextButton(onClick = {
                     setHighlight(prefs, ed.id, key, null); highlights = highlights - key; colours = colours - key; close()
-                }) { Text("Clear") }
+                }) { Text(t("Clear")) }
             }
-            NavRow(if (key in bookmarks) "Remove bookmark" else "Bookmark", null) {
+            NavRow(if (key in bookmarks) t("Remove bookmark") else t("Bookmark"), null) {
                 bookmarks = if (key in bookmarks) bookmarks - key else bookmarks + key
                 prefs.edit().putStringSet("marks-${ed.id}", bookmarks).apply(); close()
             }
-            NavRow("Write a note", prefs.getString("note-${ed.id}-$key", null)?.take(60)) { panel = "Note" }
-            NavRow("Compare with another Bible", null) { panel = "Parallel" }
-            NavRow("Listen", "Read aloud with an offline voice") { panel = "Listen" }
+            NavRow(t("Write a note"), prefs.getString("note-${ed.id}-$key", null)?.take(60)) { panel = "Note" }
+            NavRow(t("Compare with another Bible"), null) { panel = "Parallel" }
+            NavRow(t("Listen"), t("Read aloud with an offline voice")) { panel = "Listen" }
             var learning by remember(key, ed.id) { mutableStateOf(decodeCards(prefs.getString(MEMORY, null)).any { it.edition == ed.id && it.ref == key }) }
-            NavRow(if (learning) "In your memory verses" else "Learn by heart", "Short daily reviews until you know it") {
+            NavRow(if (learning) t("In your memory verses") else t("Learn by heart"), t("Short daily reviews until you know it")) {
                 if (!learning) { addMemoryCard(prefs, ed.id, key); learning = true }
             }
-            NavRow(if (added) "Added to the service plan" else "Add to the service plan", null) {
+            NavRow(if (added) t("Added to the service plan") else t("Add to the service plan"), null) {
                 if (!added) { appendReading(prefs, ed, selected); added = true }
             }
-            NavRow("Share as an image", "For WhatsApp status and social media") { panel = "Card" }
-            NavRow("Share as text", null) {
+            NavRow(t("Share as an image"), t("For WhatsApp status and social media")) { panel = "Card" }
+            NavRow(t("Share as text"), null) {
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, "${selected.text}\n— ${ed.books.getValue(book).first} $chapter:${selected.verse} (${ed.title})"), null))
             }
             val related = companionsFor(selected)
             if (related.isNotEmpty()) {
-                SectionTitle("Related readings")
+                SectionTitle(t("Related readings"))
                 related.forEach { ref -> NavRow(ed.books[ref.substringBefore(" ")]?.first.orEmpty() + " " + ref.substringAfter(" "), null) { go(ref) } }
             }
         }
         "Card" -> if (selected != null) VerseCardSheet(selected.text, "${ed.books.getValue(book).first} $chapter:${selected.verse}",
             "${ed.title}", ed.languageTag, close)
-        "Note" -> if (selected != null) Sheet("Note on ${ed.books.getValue(book).first} $chapter:${selected.verse}", close) {
+        "Note" -> if (selected != null) Sheet(t("Note on {0} {1}:{2}", ed.books.getValue(book).first, chapter, selected.verse), close) {
             val key = "note-${ed.id}-${selected.key}"
             var note by rememberSaveable(key) { mutableStateOf(prefs.getString(key, "") ?: "") }
-            OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().heightIn(min = 140.dp), label = { Text("Your note") })
-            Button(onClick = { prefs.edit().apply { if (note.isBlank()) remove(key) else putString(key, note.trim()) }.apply(); close() }) { Text("Save note") }
+            OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().heightIn(min = 140.dp), label = { Text(t("Your note")) })
+            Button(onClick = { prefs.edit().apply { if (note.isBlank()) remove(key) else putString(key, note.trim()) }.apply(); close() }) { Text(t("Save note")) }
         }
-        "Parallel" -> if (selected != null) Sheet("Compare", close) {
+        "Parallel" -> if (selected != null) Sheet(t("Compare"), close) {
             val others = editions.filter { it.id != ed.id }
             Text(selected.text, style = readingStyle(ed.languageTag, 17))
             Text(editionLabel(ed), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -202,26 +202,26 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                         modifier = Modifier.padding(bottom = 12.dp))
                 }
             }
-            Text("Verse numbers follow each Bible’s own numbering.", style = MaterialTheme.typography.bodySmall)
+            Text(t("Verse numbers follow each Bible’s own numbering."), style = MaterialTheme.typography.bodySmall)
         }
-        "Listen" -> if (selected != null) Sheet("Listen", close) { ListenToPassage(ed, rows, selected) }
-        "Tools" -> Sheet("Reading", close) {
-            Text("Text size", style = MaterialTheme.typography.titleMedium)
+        "Listen" -> if (selected != null) Sheet(t("Listen"), close) { ListenToPassage(ed, rows, selected) }
+        "Tools" -> Sheet(t("Reading"), close) {
+            Text(t("Text size"), style = MaterialTheme.typography.titleMedium)
             Slider(value = font.toFloat(), onValueChange = { font = kotlin.math.round(it).toInt() }, valueRange = 16f..32f, steps = 15,
                 onValueChangeFinished = { prefs.edit().putInt("reader-size", font).apply() })
-            Text("In the beginning", style = readingStyle(ed.languageTag, font))
-            SectionTitle("Bookmarks")
-            if (bookmarks.isEmpty()) Text("Tap a verse and choose Bookmark.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("In the beginning"), style = readingStyle(ed.languageTag, font))
+            SectionTitle(t("Bookmarks"))
+            if (bookmarks.isEmpty()) Text(t("Tap a verse and choose Bookmark."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             bookmarks.sorted().forEach { key -> NavRow(ed.books[key.substringBefore(" ")]?.first.orEmpty() + " " + key.substringAfter(" "), null) { go(key) } }
-            SectionTitle("Notes")
+            SectionTitle(t("Notes"))
             val prefix = "note-${ed.id}-"
             val notes = prefs.all.filter { (k, v) -> k.startsWith(prefix) && v is String && v.isNotBlank() }.toSortedMap()
-            if (notes.isEmpty()) Text("Tap a verse and choose Write a note.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (notes.isEmpty()) Text(t("Tap a verse and choose Write a note."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             notes.forEach { (k, v) ->
                 val ref = k.removePrefix(prefix)
                 NavRow(ed.books[ref.substringBefore(" ")]?.first.orEmpty() + " " + ref.substringAfter(" "), v.toString().take(80)) { go(ref); panel = "Note" }
             }
-            SectionTitle("About this Bible")
+            SectionTitle(t("About this Bible"))
             Text(remember(ed) { runCatching { store.notice(ed) }.getOrDefault("") }, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -233,16 +233,16 @@ fun editionLabel(ed: Edition) = if (ed.languageTag == "en") "WEB ${if (ed.canon 
 private fun ScriptureSearch(store: ScriptureStore, ed: Edition, go: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable(ed.id) { mutableStateOf("") }
-    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Words in the verse") },
-        trailingIcon = { IconButton(enabled = query.isNotBlank(), onClick = { search = query.trim() }) { Icon(Icons.Outlined.Search, "Search") } })
+    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("Words in the verse")) },
+        trailingIcon = { IconButton(enabled = query.isNotBlank(), onClick = { search = query.trim() }) { Icon(Icons.Outlined.Search, t("Search")) } })
     if (search.isNotEmpty()) {
         val matches = scriptureResult(ed.id, search) { store.search(ed, search) }
         when {
             matches == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            matches.isFailure -> Text("Search is unavailable for this Bible.")
+            matches.isFailure -> Text(t("Search is unavailable for this Bible."))
             else -> {
                 val hits = matches.getOrThrow()
-                Text(if (hits.isEmpty()) "No verses contain “$search”." else if (hits.size == 50) "First 50 verses" else "${hits.size} verses",
+                Text(if (hits.isEmpty()) t("No verses contain “{0}”.", search) else if (hits.size == 50) t("First 50 verses") else "${hits.size} verses",
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 hits.forEach { hit ->
                     NavRow("${ed.books[hit.book]?.first} ${hit.chapter}:${hit.verse}", hit.text.take(140),

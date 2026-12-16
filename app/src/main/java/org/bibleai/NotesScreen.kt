@@ -28,13 +28,13 @@ fun NotesScreen(prefs: SharedPreferences, editions: List<Edition>, dataVersion: 
     }
     val kinds = listOf(EntryKind.NOTE, EntryKind.HIGHLIGHT, EntryKind.BOOKMARK)
     val counts = kinds.map { k -> all.count { it.kind == k } }
-    Segments(listOf("Notes ${counts[0]}", "Highlights ${counts[1]}", "Bookmarks ${counts[2]}"), kind) { kind = it }
+    Segments(listOf(t("Notes {0}", counts[0]), t("Highlights {0}", counts[1]), t("Bookmarks {0}", counts[2])), kind) { kind = it }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true,
-        leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text("Search by book or note text") }, shape = MaterialTheme.shapes.extraLarge)
+        leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(t("Search by book or note text")) }, shape = MaterialTheme.shapes.extraLarge)
     val shown = all.filter { it.kind == kinds[kind] && (query.isBlank() || name(it).contains(query.trim(), true) || it.note.contains(query.trim(), true) || it.ref.contains(query.trim(), true)) }
     if (shown.isEmpty()) EmptyState(when (kinds[kind]) {
-        EntryKind.NOTE -> "No notes yet"; EntryKind.HIGHLIGHT -> "No highlights yet"; EntryKind.BOOKMARK -> "No bookmarks yet" },
-        if (query.isNotBlank()) "Nothing matches “$query”." else "In the Bible, tap a verse to highlight it, bookmark it or write a note.")
+        EntryKind.NOTE -> t("No notes yet"); EntryKind.HIGHLIGHT -> t("No highlights yet"); EntryKind.BOOKMARK -> t("No bookmarks yet") },
+        if (query.isNotBlank()) t("Nothing matches “{0}”.", query) else t("In the Bible, tap a verse to highlight it, bookmark it or write a note."))
     val extras = LocalHarmony.current
     shown.forEach { e ->
         val ed = byId[e.edition]
@@ -49,6 +49,6 @@ fun NotesScreen(prefs: SharedPreferences, editions: List<Edition>, dataVersion: 
     if (kinds[kind] == EntryKind.NOTE && counts[0] > 0) OutlinedButton(modifier = Modifier.padding(top = 12.dp), onClick = {
         val text = notesAsText(all, ::name)
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "My Bible notes").putExtra(Intent.EXTRA_TEXT, text), null))
-    }) { Text("Share all notes as text") }
+            .putExtra(Intent.EXTRA_SUBJECT, t("My Bible notes")).putExtra(Intent.EXTRA_TEXT, text), null))
+    }) { Text(t("Share all notes as text")) }
 }

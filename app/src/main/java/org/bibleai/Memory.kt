@@ -64,10 +64,10 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
     var revealed by rememberSaveable { mutableIntStateOf(0) } // 0 hidden, 1 first letters, 2 full text
 
     if (cards.isEmpty()) {
-        EmptyState("No memory verses yet", "In the Bible, tap a verse and choose Learn by heart. Divine Harmony brings it back for review just before you would forget it.")
+        EmptyState(t("No memory verses yet"), t("In the Bible, tap a verse and choose Learn by heart. Divine Harmony brings it back for review just before you would forget it."))
         return
     }
-    Text("${due.size} to review today · ${cards.count { it.box >= MASTERED_BOX }} of ${cards.size} learned",
+    Text(t("{0} to review today · {1} of {2} learned", due.size, cards.count { it.box >= MASTERED_BOX }, cards.size),
         style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 12.dp))
 
     val card = due.firstOrNull()
@@ -82,25 +82,25 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
                 Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("${ed.books[book]?.first} ${card.ref.substringAfter(" ")}", style = MaterialTheme.typography.headlineSmall,
                         fontFamily = contentFont(ed.languageTag), color = LocalHarmony.current.lamp)
-                    Text(when (revealed) { 0 -> "Say the verse from memory."; 1 -> firstLetters(text); else -> text },
+                    Text(when (revealed) { 0 -> t("Say the verse from memory."); 1 -> firstLetters(text); else -> text },
                         style = if (revealed == 0) MaterialTheme.typography.bodyLarge else readingStyle(ed.languageTag, 20))
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
-            if (revealed < 2) OutlinedButton(onClick = { revealed++ }) { Text(if (revealed == 0) "Give me a hint" else "Show the verse") }
-            Button(onClick = { save(cards.map { if (it == card) review(it, true, today) else it }); revealed = 0 }) { Text("I knew it") }
-            if (revealed > 0) TextButton(onClick = { save(cards.map { if (it == card) review(it, false, today) else it }); revealed = 0 }) { Text("Not yet") }
+            if (revealed < 2) OutlinedButton(onClick = { revealed++ }) { Text(if (revealed == 0) t("Give me a hint") else t("Show the verse")) }
+            Button(onClick = { save(cards.map { if (it == card) review(it, true, today) else it }); revealed = 0 }) { Text(t("I knew it")) }
+            if (revealed > 0) TextButton(onClick = { save(cards.map { if (it == card) review(it, false, today) else it }); revealed = 0 }) { Text(t("Not yet")) }
         }
-    } else EmptyState("All reviewed for today", "Come back tomorrow. Verses return just before you are likely to forget them.")
+    } else EmptyState(t("All reviewed for today"), t("Come back tomorrow. Verses return just before you are likely to forget them."))
 
-    SectionTitle("Your verses")
+    SectionTitle(t("Your verses"))
     cards.sortedWith(compareBy({ it.due }, { it.ref })).forEach { c ->
         val e = byId[c.edition]
         NavRow("${e?.books?.get(c.ref.substringBefore(" "))?.first ?: c.ref.substringBefore(" ")} ${c.ref.substringAfter(" ")}",
-            (if (c.box >= MASTERED_BOX) "Learned" else "Step ${c.box} of $MASTERED_BOX") + " · " +
-                (if (c.due <= today) "due today" else "next in ${c.due - today} ${if (c.due - today == 1L) "day" else "days"}"),
+            (if (c.box >= MASTERED_BOX) t("Learned") else t("Step {0} of {1}", c.box, MASTERED_BOX)) + " · " +
+                (if (c.due <= today) t("due today") else if (c.due - today == 1L) t("next tomorrow") else t("next in {0} days", c.due - today)),
             titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = contentFont(e?.languageTag)),
-            trailing = { TextButton(onClick = { save(cards - c) }) { Text("Remove") } }) {}
+            trailing = { TextButton(onClick = { save(cards - c) }) { Text(t("Remove")) } }) {}
     }
 }

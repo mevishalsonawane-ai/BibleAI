@@ -74,13 +74,13 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
     Text("${draft.size} parts · ${if (published == null) "not shared yet" else if (draft != published) "changes not published" else "published on this phone"}",
         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { sheet = "activities" }) { Text("Add a part") }
-        OutlinedButton(onClick = { sheet = "outlines" }) { Text("Start from an outline") }
+        Button(onClick = { sheet = "activities" }) { Text(t("Add a part")) }
+        OutlinedButton(onClick = { sheet = "outlines" }) { Text(t("Start from an outline")) }
     }
     val templatesKey = "service-templates"
     var templates by remember { mutableStateOf(prefs.getStringSet(templatesKey,emptySet()).orEmpty().toSortedSet().toSet()) }
     var templateName by rememberSaveable { mutableStateOf("") }
-    TextButton(onClick={ sheet="templates" }) { Text("Saved services") }
+    TextButton(onClick={ sheet="templates" }) { Text(t("Saved services")) }
     val order = published.orEmpty()
     if (order.isNotEmpty()) {
         var following by rememberSaveable { mutableStateOf(false) }
@@ -90,44 +90,44 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
             Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.large) {
                 Row(Modifier.height(IntrinsicSize.Min).padding(16.dp)) { LampBar(width = 4.dp)
                 Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Part ${step + 1} of ${order.size}", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelLarge)
+                    Text(t("Part {0} of {1}", step + 1, order.size), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelLarge)
                     Text(current.title, style = MaterialTheme.typography.headlineSmall)
                     if (current.person.isNotBlank()) Text(current.person)
                     if (current.target.isNotEmpty()) TextButton(onClick = { open(current) }) {
-                        Text(if (current.target == "Lyrics") "Open lyrics" else "Open reading")
+                        Text(if (current.target == "Lyrics") t("Open lyrics") else t("Open reading"))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(enabled = step > 0, onClick = { step--; prefs.edit().putInt("service-step", step).apply() }) { Text("Previous") }
+                        OutlinedButton(enabled = step > 0, onClick = { step--; prefs.edit().putInt("service-step", step).apply() }) { Text(t("Previous")) }
                         Button(onClick = {
                             if (step == order.lastIndex) { following = false; step = 0 } else step++
                             prefs.edit().putInt("service-step", step).apply()
-                        }) { Text(if (step == order.lastIndex) "Finish" else "Next") }
+                        }) { Text(if (step == order.lastIndex) t("Finish") else t("Next")) }
                     }
-                    TextButton(onClick = { following = false }) { Text("Close") }
+                    TextButton(onClick = { following = false }) { Text(t("Close")) }
                 }}
             }
-        } else FilledTonalButton(onClick = { following = true }) { Text("Follow the service") }
+        } else FilledTonalButton(onClick = { following = true }) { Text(t("Follow the service")) }
     }
     draft.forEachIndexed { index, item ->
         var menu by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text((index + 1).toString(), Modifier.width(30.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
             Column(Modifier.weight(1f).then(if (item.target.isEmpty()) Modifier else Modifier.clickable { open(item) })) {
-                Text(item.title, style = MaterialTheme.typography.titleMedium,
+                Text(t(item.title), style = MaterialTheme.typography.titleMedium,
                     color = if (item.target.isEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
-                val detail = listOfNotNull(item.person.takeIf { it.isNotEmpty() },
-                    when (item.target) { "Lyrics" -> "Song"; "Scripture" -> "Reading"; else -> null }).joinToString(" · ")
+                val detail = listOfNotNull(item.person.takeIf { it.isNotEmpty() }?.let { t(it) },
+                    when (item.target) { "Lyrics" -> t("Song"); "Scripture" -> t("Reading"); else -> null }).joinToString(" · ")
                 if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, "Change ${item.title}") }
+                IconButton(onClick = { menu = true }) { Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, t("Change {0}", item.title)) }
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text("Rename or assign") }, onClick = { menu = false; edit(index) })
-                    for ((name, step) in listOf("Move up" to -1, "Move down" to 1)) {
+                    DropdownMenuItem(text = { Text(t("Rename or assign")) }, onClick = { menu = false; edit(index) })
+                    for ((name, step) in listOf(t("Move up") to -1, t("Move down") to 1)) {
                         DropdownMenuItem(text = { Text(name) }, enabled = index + step in draft.indices,
                             onClick = { menu = false; save(moveActivity(draft, index, step)) })
                     }
-                    DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; editing = index; sheet = "remove" })
+                    DropdownMenuItem(text = { Text(t("Remove")) }, onClick = { menu = false; editing = index; sheet = "remove" })
                 }
             }
         }
@@ -136,42 +136,42 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
     Button(enabled = draft != published && draft.isNotEmpty(), onClick = {
         val change = prefs.edit()
         published?.let { previous ->
-            val base = "Published " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date())
+            val base = t("Published {0}", java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, Ui.locale).format(java.util.Date()))
             val name = generateSequence(base) { it + " (copy)" }.first { it !in templates }
             templates = templates + name
             change.putString("service-template-$name",encode(previous)).putStringSet(templatesKey,templates)
         }
         change.putString("service-published", encode(draft)).putInt("service-step", 0).apply()
         published = draft.toList()
-    }, modifier = Modifier.padding(top = 16.dp)) { Text("Publish") }
+    }, modifier = Modifier.padding(top = 16.dp)) { Text(t("Publish")) }
     when (sheet) {
-        "templates" -> AlertDialog(onDismissRequest={sheet=""}, title={Text("Saved services")},
+        "templates" -> AlertDialog(onDismissRequest={sheet=""}, title={Text(t("Saved services"))},
             text={ Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (templates.isEmpty()) Text("Save a copy of a service to reuse its activities and assignments.")
+                if (templates.isEmpty()) Text(t("Save a copy of a service to reuse its activities and assignments."))
                 templates.sorted().forEach { name -> TextButton(onClick={templateName=name; sheet="use-template"}) { Text(name) } }
-            } }, confirmButton={Button(enabled=draft.isNotEmpty(),onClick={templateName="";sheet="save-template"}){Text("Save current draft")}},
-            dismissButton={TextButton(onClick={sheet=""}){Text("Close")}})
-        "save-template" -> AlertDialog(onDismissRequest={sheet="templates"},title={Text("Name this service")},
-            text={OutlinedTextField(templateName,{templateName=it.take(80)},singleLine=true,label={Text("Service name")},isError=templateName.trim() in templates)},
+            } }, confirmButton={Button(enabled=draft.isNotEmpty(),onClick={templateName="";sheet="save-template"}){Text(t("Save current draft"))}},
+            dismissButton={TextButton(onClick={sheet=""}){Text(t("Close"))}})
+        "save-template" -> AlertDialog(onDismissRequest={sheet="templates"},title={Text(t("Name this service"))},
+            text={OutlinedTextField(templateName,{templateName=it.take(80)},singleLine=true,label={Text(t("Service name"))},isError=templateName.trim() in templates)},
             confirmButton={Button(enabled=templateName.isNotBlank() && templateName.trim() !in templates,onClick={
                 val name=templateName.trim()
                 val next=templates+name
                 prefs.edit().putString("service-template-$name",encode(draft)).putStringSet(templatesKey,next).apply()
                 templates=next;sheet="templates"
-            }){Text("Save copy")}},dismissButton={TextButton(onClick={sheet="templates"}){Text("Cancel")}})
+            }){Text(t("Save copy"))}},dismissButton={TextButton(onClick={sheet="templates"}){Text(t("Cancel"))}})
         "use-template" -> AlertDialog(onDismissRequest={sheet="templates"},title={Text(templateName)},
             text={Column {
-                Text("Append these activities, or start a new draft from this copy.")
-                TextButton(onClick={sheet="replace-draft"}) { Text("Start a new draft") }
+                Text(t("Append these activities, or start a new draft from this copy."))
+                TextButton(onClick={sheet="replace-draft"}) { Text(t("Start a new draft")) }
             }},
-            confirmButton={Button(onClick={save(draft+loadItems(prefs,"service-template-$templateName").orEmpty());sheet=""}){Text("Append activities")}},
-            dismissButton={TextButton(onClick={sheet="templates"}){Text("Back")}})
-        "replace-draft" -> AlertDialog(onDismissRequest={sheet="templates"},title={Text("Start from $templateName?")},
-            text={Text("This replaces the current draft. Your published service and saved copies stay available.")},
+            confirmButton={Button(onClick={save(draft+loadItems(prefs,"service-template-$templateName").orEmpty());sheet=""}){Text(t("Append activities"))}},
+            dismissButton={TextButton(onClick={sheet="templates"}){Text(t("Back"))}})
+        "replace-draft" -> AlertDialog(onDismissRequest={sheet="templates"},title={Text(t("Start from {0}?", templateName))},
+            text={Text(t("This replaces the current draft. Your published service and saved copies stay available."))},
             confirmButton={Button(onClick={
                 loadItems(prefs,"service-template-$templateName")?.let(::save); sheet=""
-            }){Text("Use saved copy")}},dismissButton={TextButton(onClick={sheet="templates"}){Text("Cancel")}})
-        "activities" -> OptionSheet("Add to the service", linkedMapOf("Link content" to
+            }){Text(t("Use saved copy"))}},dismissButton={TextButton(onClick={sheet="templates"}){Text(t("Cancel"))}})
+        "activities" -> OptionSheet(t("Add to the service"), linkedMapOf("Link content" to
             (listOf("Choose a song") + if (edition != null) listOf("Choose a Bible passage") else emptyList())) +
             serviceActivities + mapOf("Other" to listOf("Custom activity")), { sheet = "" }) { choice ->
             when (choice) {
@@ -181,7 +181,7 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
                 else -> { save(draft + ServiceItem(choice)); sheet = "" }
             }
         }
-        "songs" -> OptionSheet("Choose a song", catalog.values.groupBy { it.languageTag }.mapValues {
+        "songs" -> OptionSheet(t("Choose a song"), catalog.values.groupBy { it.languageTag }.mapValues {
             it.value.map { song -> song.title }
         }, { sheet = "" }) { title -> val song = catalog.values.first { it.title == title }
             save(draft + ServiceItem(song.title, target = "Lyrics", key = song.id)); sheet = "" }
@@ -201,35 +201,35 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
                 save(draft+ServiceItem("${edition.books.getValue(book).first} $chapter:$range",target="Scripture",key=ref,edition=edition.id))
                 sheet=""
             }
-            AlertDialog(onDismissRequest={sheet=""},title={Text("End of reading")},text={
+            AlertDialog(onDismissRequest={sheet=""},title={Text(t("End of reading"))},text={
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("First verse · ${edition.books.getValue(book).first} $chapter:$start")
-                    if(result?.isFailure==true) Text("Could not open this chapter.")
-                    choices.drop(1).forEach { row -> TextButton(onClick={addReading(row.verse)}){Text("Through ${row.verse} · ${row.text.take(48)}")} }
+                    Text(t("First verse · {0} {1}:{2}", edition.books.getValue(book).first, chapter, start))
+                    if(result?.isFailure==true) Text(t("Could not open this chapter."))
+                    choices.drop(1).forEach { row -> TextButton(onClick={addReading(row.verse)}){Text(t("Through {0} · {1}", row.verse, row.text.take(48)))} }
                 }
-            },confirmButton={Button(onClick={addReading(start)}){Text("Use single verse")}},dismissButton={TextButton(onClick={sheet="passage"}){Text("Back")}})
+            },confirmButton={Button(onClick={addReading(start)}){Text(t("Use single verse"))}},dismissButton={TextButton(onClick={sheet="passage"}){Text(t("Back"))}})
         }
-        "outlines" -> OptionSheet("Service outlines", mapOf("" to serviceOutlines.keys.toList()), { sheet = "" }) {
+        "outlines" -> OptionSheet(t("Service outlines"), mapOf("" to serviceOutlines.keys.toList()), { sheet = "" }) {
             outline = it; sheet = "preview"
         }
-        "preview" -> AlertDialog(onDismissRequest = { sheet = "" }, title = { Text(outline) },
-            text = { Text(serviceOutlines.getValue(outline).mapIndexed { index, name -> "${index + 1}. $name" }.joinToString("\n")) },
-            confirmButton = { Button(onClick = { save(draft + serviceOutlines.getValue(outline).map { ServiceItem(it) }); sheet = "" }) { Text("Append to draft") } },
-            dismissButton = { TextButton(onClick = { sheet = "outlines" }) { Text("Back") } })
-        "edit" -> AlertDialog(onDismissRequest = { sheet = "" }, title = { Text(if (editing < 0) "Custom activity" else "Edit activity") },
+        "preview" -> AlertDialog(onDismissRequest = { sheet = "" }, title = { Text(t(outline)) },
+            text = { Text(serviceOutlines.getValue(outline).mapIndexed { index, name -> "${index + 1}. ${t(name)}" }.joinToString("\n")) },
+            confirmButton = { Button(onClick = { save(draft + serviceOutlines.getValue(outline).map { ServiceItem(it) }); sheet = "" }) { Text(t("Append to draft")) } },
+            dismissButton = { TextButton(onClick = { sheet = "outlines" }) { Text(t("Back")) } })
+        "edit" -> AlertDialog(onDismissRequest = { sheet = "" }, title = { Text(if (editing < 0) t("Custom activity") else t("Edit activity")) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Activity") })
-                OutlinedButton(onClick = { sheet = "assign" }) { Text(person.ifBlank { "Assign someone" }) }
-                OutlinedTextField(person, { person = it }, label = { Text("Name or role (optional)") })
+                OutlinedTextField(title, { title = it }, label = { Text(t("Activity")) })
+                OutlinedButton(onClick = { sheet = "assign" }) { Text(person.ifBlank { t("Assign someone") }) }
+                OutlinedTextField(person, { person = it }, label = { Text(t("Name or role (optional)")) })
             } }, confirmButton = { Button(enabled = title.isNotBlank(), onClick = {
                 val item = (draft.getOrNull(editing) ?: ServiceItem("")).copy(title = title.trim(), person = person.trim())
                 save(if (editing in draft.indices) draft.toMutableList().also { it[editing] = item } else draft + item)
                 sheet = ""
-            }) { Text("Save") } }, dismissButton = { TextButton(onClick = { sheet = "" }) { Text("Cancel") } })
-        "assign" -> OptionSheet("Assign activity", mapOf("" to assignmentChoices(draft)),
+            }) { Text(t("Save")) } }, dismissButton = { TextButton(onClick = { sheet = "" }) { Text(t("Cancel")) } })
+        "assign" -> OptionSheet(t("Assign activity"), mapOf("" to assignmentChoices(draft)),
             { sheet = "edit" }) { person = it; sheet = "edit" }
-        "remove" -> AlertDialog(onDismissRequest = { sheet = "" }, title = { Text("Remove ${draft.getOrNull(editing)?.title.orEmpty()}?") },
-            confirmButton = { TextButton(onClick = { save(draft.filterIndexed { i, _ -> i != editing }); sheet = "" }) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { sheet = "" }) { Text("Keep activity") } })
+        "remove" -> AlertDialog(onDismissRequest = { sheet = "" }, title = { Text(t("Remove {0}?", draft.getOrNull(editing)?.title.orEmpty())) },
+            confirmButton = { TextButton(onClick = { save(draft.filterIndexed { i, _ -> i != editing }); sheet = "" }) { Text(t("Remove")) } },
+            dismissButton = { TextButton(onClick = { sheet = "" }) { Text(t("Keep activity")) } })
     }
 }

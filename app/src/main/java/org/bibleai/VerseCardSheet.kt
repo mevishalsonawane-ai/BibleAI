@@ -22,15 +22,15 @@ fun VerseCardSheet(text: String, reference: String, editionLabel: String, langua
         bitmap = null
         bitmap = withContext(Dispatchers.Default) { runCatching { VerseImage.render(context, text, reference, editionLabel, languageTag, style) }.getOrNull() }
     }
-    Sheet("Share as an image", onDismiss) {
+    Sheet(t("Share as an image"), onDismiss) {
         Box(Modifier.fillMaxWidth().aspectRatio(1080f / 1350f).clip(MaterialTheme.shapes.large)) {
-            bitmap?.let { Image(it.asImageBitmap(), "Preview of $reference", Modifier.fillMaxSize()) }
+            bitmap?.let { Image(it.asImageBitmap(), t("Preview of {0}", reference), Modifier.fillMaxSize()) }
                 ?: CircularProgressIndicator(Modifier.padding(40.dp))
         }
-        Segments(CardStyle.entries.map { it.label }, style.ordinal, Modifier.padding(top = 12.dp)) { style = CardStyle.entries[it] }
+        Segments(CardStyle.entries.map { t(it.label) }, style.ordinal, Modifier.padding(top = 12.dp)) { style = CardStyle.entries[it] }
         Button(enabled = bitmap != null, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), onClick = {
             bitmap?.let { VerseImage.share(context, it, "$reference · $editionLabel") }
             onDismiss()
-        }) { Text("Share image") }
+        }) { Text(t("Share image")) }
     }
 }

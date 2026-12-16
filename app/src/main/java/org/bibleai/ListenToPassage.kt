@@ -27,14 +27,14 @@ fun ListenToPassage(edition: Edition, rows: List<Passage>, selected: Passage) {
                         !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
                     }.maxByOrNull { it.quality } else null
                     ready=voice!=null && tts?.setVoice(voice)==TextToSpeech.SUCCESS
-                    status=if(ready) "Read aloud in ${edition.language}" else "No installed offline voice for ${edition.language}."
+                    status=if(ready) t("Read aloud in {0}", edition.language) else t("No installed offline voice for {0}.", edition.language)
                 }
             }
         }
         reader.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
             override fun onStart(id:String) {}
             override fun onDone(id:String) { if(id=="last") handler.post { if(active) playing=false } }
-            @Deprecated("Android callback") override fun onError(id:String) { handler.post { if(active) {playing=false;status="This voice could not read the passage."} } }
+            @Deprecated("Android callback") override fun onError(id:String) { handler.post { if(active) {playing=false;status=t("This voice could not read the passage.")} } }
         })
         engine=reader
         onDispose { active=false; reader.stop();reader.shutdown() }
@@ -47,15 +47,15 @@ fun ListenToPassage(edition: Edition, rows: List<Passage>, selected: Passage) {
         for((index,text) in texts.withIndex()) {
             val id=if(index==texts.lastIndex) "last" else index.toString()
             if(tts.speak(text,if(index==0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,null,id)==TextToSpeech.ERROR) {
-                tts.stop();playing=false;status="This voice could not read the passage.";break
+                tts.stop();playing=false;status=t("This voice could not read the passage.");break
             }
         }
     }
     if(ready) {
-        if(playing) Button(onClick={engine?.stop();playing=false}){Text("Stop reading")}
+        if(playing) Button(onClick={engine?.stop();playing=false}){Text(t("Stop reading"))}
         else {
-            Button(onClick={speak(listOf(selected))}){Text("Read selected verse")}
-            TextButton(onClick={speak(rows.dropWhile { it.key!=selected.key })}){Text("Read to end of chapter")}
+            Button(onClick={speak(listOf(selected))}){Text(t("Read selected verse"))}
+            TextButton(onClick={speak(rows.dropWhile { it.key!=selected.key })}){Text(t("Read to end of chapter"))}
         }
     }
 }

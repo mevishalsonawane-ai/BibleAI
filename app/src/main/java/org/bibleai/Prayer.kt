@@ -52,26 +52,26 @@ fun PrayerJournal(prefs: SharedPreferences, dataVersion: Int) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val open = prayers.count { !it.isAnswered }; val answered = prayers.size - open
-    Segments(listOf("Praying $open", "Answered $answered"), tab) { tab = it }
+    Segments(listOf(t("Praying {0}", open), t("Answered {0}", answered)), tab) { tab = it }
     val shown = prayerOrder(prayers).filter { it.isAnswered == (tab == 1) }
-    if (shown.isEmpty()) EmptyState(if (tab == 0) "Nothing on your list" else "No answered prayers yet",
-        if (tab == 0) "Write down what you are praying about, and for whom. Mark a request answered when it is, and keep a record of God’s faithfulness."
-        else "When you mark a prayer answered it moves here, with a note on how it was answered.")
+    if (shown.isEmpty()) EmptyState(if (tab == 0) t("Nothing on your list") else t("No answered prayers yet"),
+        if (tab == 0) t("Write down what you are praying about, and for whom. Mark a request answered when it is, and keep a record of God’s faithfulness.")
+        else t("When you mark a prayer answered it moves here, with a note on how it was answered."))
     val now = System.currentTimeMillis()
     val day = 86_400_000L
     shown.forEach { p ->
         val prayedToday = p.lastPrayed != null && now - p.lastPrayed < day
-        NavRow(p.title, listOfNotNull(p.forWhom.takeIf { it.isNotBlank() }?.let { "For $it" },
-            if (p.isAnswered) "Answered ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.answered!!))}"
-            else if (p.prayedCount > 0) "Prayed ${p.prayedCount} ${if (p.prayedCount == 1) "time" else "times"}" else "Added ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.created))}"
+        NavRow(p.title, listOfNotNull(p.forWhom.takeIf { it.isNotBlank() }?.let { t("For {0}", it) },
+            if (p.isAnswered) t("Answered {0}", DateFormat.getDateInstance(DateFormat.MEDIUM, Ui.locale).format(Date(p.answered!!)))
+            else if (p.prayedCount > 0) if (p.prayedCount == 1) t("Prayed once") else t("Prayed {0} times", p.prayedCount) else t("Added {0}", DateFormat.getDateInstance(DateFormat.MEDIUM, Ui.locale).format(Date(p.created)))
         ).joinToString(" · "), trailing = if (!p.isAnswered) ({
             FilledTonalButton(enabled = !prayedToday, onClick = {
                 save(prayers.map { if (it.id == p.id) it.copy(prayedCount = it.prayedCount + 1, lastPrayed = now) else it })
-            }) { Text(if (prayedToday) "Prayed" else "I prayed") }
+            }) { Text(if (prayedToday) t("Prayed") else t("I prayed")) }
         }) else null) { editing = p.id }
     }
     Button(onClick = { editing = "" }, modifier = Modifier.padding(top = 12.dp)) {
-        Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text("Add a prayer")
+        Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(t("Add a prayer"))
     }
 
     editing?.let { id ->
@@ -80,26 +80,26 @@ fun PrayerJournal(prefs: SharedPreferences, dataVersion: Int) {
         var forWhom by rememberSaveable(id) { mutableStateOf(existing?.forWhom.orEmpty()) }
         var detail by rememberSaveable(id) { mutableStateOf(existing?.detail.orEmpty()) }
         var answer by rememberSaveable(id) { mutableStateOf(existing?.answerNote.orEmpty()) }
-        Sheet(if (existing == null) "Add a prayer" else "Prayer", { editing = null }) {
-            OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("What are you praying for?") })
-            OutlinedTextField(forWhom, { forWhom = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("For whom (optional)") })
-            OutlinedTextField(detail, { detail = it.take(2000) }, Modifier.fillMaxWidth().heightIn(min = 100.dp), label = { Text("Details (optional)") })
+        Sheet(if (existing == null) t("Add a prayer") else t("Prayer"), { editing = null }) {
+            OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("What are you praying for?")) })
+            OutlinedTextField(forWhom, { forWhom = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("For whom (optional)")) })
+            OutlinedTextField(detail, { detail = it.take(2000) }, Modifier.fillMaxWidth().heightIn(min = 100.dp), label = { Text(t("Details (optional)")) })
             if (existing != null)
-                OutlinedTextField(answer, { answer = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text("How it was answered (optional)") })
+                OutlinedTextField(answer, { answer = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(t("How it was answered (optional)")) })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 Button(enabled = title.isNotBlank(), onClick = {
                     val updated = (existing ?: Prayer(UUID.randomUUID().toString(), "", "", "", System.currentTimeMillis()))
                         .copy(title = title.trim(), forWhom = forWhom.trim(), detail = detail.trim(), answerNote = answer.trim())
                     save(if (existing == null) prayers + updated else prayers.map { if (it.id == id) updated else it }); editing = null
-                }) { Text("Save") }
+                }) { Text(t("Save")) }
                 if (existing != null && !existing.isAnswered) OutlinedButton(onClick = {
                     save(prayers.map { if (it.id == id) it.copy(answered = System.currentTimeMillis(), answerNote = answer.trim()) else it }); editing = null
-                }) { Text("Mark answered") }
+                }) { Text(t("Mark answered")) }
                 if (existing?.isAnswered == true) OutlinedButton(onClick = {
                     save(prayers.map { if (it.id == id) it.copy(answered = null) else it }); editing = null
-                }) { Text("Pray again") }
+                }) { Text(t("Pray again")) }
             }
-            if (existing != null) TextButton(onClick = { save(prayers.filter { it.id != id }); editing = null }) { Text("Delete") }
+            if (existing != null) TextButton(onClick = { save(prayers.filter { it.id != id }); editing = null }) { Text(t("Delete")) }
         }
     }
 }

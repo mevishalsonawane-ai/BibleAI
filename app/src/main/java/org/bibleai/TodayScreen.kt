@@ -47,9 +47,9 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
         Row(Modifier.height(IntrinsicSize.Min).padding(start = 22.dp, end = 20.dp, top = 24.dp, bottom = 12.dp)) {
             LampBar(width = 4.dp)
             Column(Modifier.padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)), style = MaterialTheme.typography.labelLarge,
+                Text(today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Ui.locale)), style = MaterialTheme.typography.labelLarge,
                     color = extras.onHero.copy(alpha = 0.72f))
-                Text(verse?.text ?: if (daily?.isFailure == true) "Today’s verse could not be opened." else " ",
+                Text(verse?.text ?: if (daily?.isFailure == true) t("Today’s verse could not be opened.") else " ",
                     style = readingStyle(edition?.languageTag, 24))
                 if (verse != null && edition != null) {
                     Text("${edition.books[verse.book]?.first} ${verse.chapter}:${verse.verse}", style = MaterialTheme.typography.titleMedium,
@@ -58,14 +58,14 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
                     var marked by remember(verse.key, dataVersion) { mutableStateOf(verse.key in prefs.getStringSet(marksKey, emptySet()).orEmpty()) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { openReference(verse.key, edition.id) },
-                            colors = ButtonDefaults.textButtonColors(contentColor = extras.onHero)) { Text("Read the chapter") }
+                            colors = ButtonDefaults.textButtonColors(contentColor = extras.onHero)) { Text(t("Read the chapter")) }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = {
                             val marks = prefs.getStringSet(marksKey, emptySet()).orEmpty()
                             marked = !marked
                             prefs.edit().putStringSet(marksKey, if (marked) marks + verse.key else marks - verse.key).apply()
-                        }) { Icon(if (marked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, if (marked) "Remove bookmark" else "Bookmark") }
-                        IconButton(onClick = { sharingCard = true }) { Icon(Icons.Outlined.Share, "Share verse as an image") }
+                        }) { Icon(if (marked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, if (marked) t("Remove bookmark") else t("Bookmark")) }
+                        IconButton(onClick = { sharingCard = true }) { Icon(Icons.Outlined.Share, t("Share verse as an image")) }
                     }
                 }
             }
@@ -79,7 +79,7 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
     if (streak > 0) Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.LocalFireDepartment, null, tint = extras.lamp)
         Spacer(Modifier.width(8.dp))
-        Text(if (streak == 1) "You read today. Come back tomorrow to start a streak." else "$streak days of reading in a row",
+        Text(if (streak == 1) t("You read today. Come back tomorrow to start a streak.") else t("{0} days of reading in a row", streak),
             style = MaterialTheme.typography.titleMedium)
     }
 
@@ -90,18 +90,18 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
         if (church.signedIn && church.cachedGroup > 0) runCatching { church.posts(church.cachedGroup) }.onSuccess { news = churchHighlight(it, now) }
     }
     news?.let { post ->
-        SectionTitle("From your church")
+        SectionTitle(t("From your church"))
         val event = if (post.kind == "event") decodeEvent(post.body) else null
-        NavRow(post.title, if (event != null) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        NavRow(post.title, if (event != null) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, Ui.locale)
             .format(java.util.Date(event.startsAt)) + (if (event.place.isNotBlank()) " · ${event.place}" else "") else post.body.take(120),
             if (event != null) Icons.Outlined.Event else Icons.Outlined.Campaign) { openRoute(Route.CHURCH) }
     }
 
-    SectionTitle("Pick up where you left off")
+    SectionTitle(t("Pick up where you left off"))
     val last = remember(edition?.id, dataVersion) { edition?.let { prefs.getString("position-${it.id}", null) } }
     val lastName = last?.let { edition?.books?.get(it.substringBefore(" "))?.first }
-    NavRow(if (lastName != null) "$lastName ${last.substringAfter(" ").substringBefore(":")}" else "Genesis 1",
-        if (lastName != null) "Continue reading in ${edition?.language}" else "Start reading in ${edition?.language ?: "your language"}",
+    NavRow(if (lastName != null) "$lastName ${last.substringAfter(" ").substringBefore(":")}" else t("Genesis 1"),
+        if (lastName != null) t("Continue reading in {0}", edition?.language) else t("Start reading in {0}", edition?.language ?: t("your language")),
         Icons.Outlined.History, titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = contentFont(edition?.languageTag))) {
         if (edition != null) openReference(last ?: "GEN 1:1", edition.id)
     }
@@ -110,24 +110,24 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
     val doneSet = remember(plan.id, dataVersion) { prefs.getStringSet("plan-completed-${plan.id}", emptySet()).orEmpty() }
     val done = plan.daysDone(doneSet)
     val next = plan.nextDay(doneSet)
-    NavRow(plan.title, if (next == null) "Plan complete" else "Day ${next + 1}: ${edition?.let { dayLabel(plan.days[next], it) } ?: ""}",
+    NavRow(t(plan.title), if (next == null) t("Plan complete") else t("Day {0}: {1}", next + 1, edition?.let { dayLabel(plan.days[next], it) } ?: ""),
         Icons.Outlined.Checklist, trailing = {
             CircularProgressIndicator(progress = { done / plan.days.size.toFloat() }, Modifier.size(28.dp), strokeWidth = 3.dp,
                 color = extras.lamp, trackColor = MaterialTheme.colorScheme.surfaceVariant)
         }) { openRoute(Route.PLANS) }
 
     val published = remember(dataVersion) { prefs.getString("service-published", null) }
-    NavRow(if (published != null) "Today’s order of service" else "Plan a service",
-        if (published != null) "Follow along step by step" else "Readings, songs and who leads each part",
+    NavRow(if (published != null) t("Today’s order of service") else t("Plan a service"),
+        if (published != null) t("Follow along step by step") else t("Readings, songs and who leads each part"),
         Icons.Outlined.Church) { openRoute(Route.CHURCH) }
     val memory = remember(dataVersion) { decodeCards(prefs.getString(MEMORY, null)) }
     val dueNow = dueCards(memory, today.toEpochDay()).size
-    NavRow("Memory verses", when { memory.isEmpty() -> "Learn verses by heart with short daily reviews"
-        dueNow > 0 -> "$dueNow ${if (dueNow == 1) "verse" else "verses"} to review today"; else -> "All reviewed for today" },
+    NavRow(t("Memory verses"), when { memory.isEmpty() -> t("Learn verses by heart with short daily reviews")
+        dueNow > 0 -> if (dueNow == 1) t("1 verse to review today") else t("{0} verses to review today", dueNow); else -> t("All reviewed for today") },
         Icons.Outlined.Psychology, trailing = if (dueNow > 0) ({ Badge(containerColor = extras.lamp) { Text("$dueNow") } }) else null) { openRoute(Route.MEMORY) }
     val praying = remember(dataVersion) { decodePrayers(prefs.getString(PRAYERS, null)).count { !it.isAnswered } }
-    NavRow("Prayer journal", if (praying == 0) "Keep a list of prayers and see how they are answered" else "$praying ${if (praying == 1) "request" else "requests"} on your list",
+    NavRow(t("Prayer journal"), if (praying == 0) t("Keep a list of prayers and see how they are answered") else if (praying == 1) t("1 request on your list") else t("{0} requests on your list", praying),
         Icons.Outlined.VolunteerActivism) { openRoute(Route.PRAYER) }
-    NavRow("My notes", "Notes, highlights and bookmarks in every Bible", Icons.Outlined.EditNote) { openRoute(Route.NOTES) }
-    NavRow("Open the Bible", "${edition?.language ?: ""} ${edition?.title ?: ""}".trim(), Icons.AutoMirrored.Outlined.MenuBook) { openRoute(Route.BIBLE) }
+    NavRow(t("My notes"), t("Notes, highlights and bookmarks in every Bible"), Icons.Outlined.EditNote) { openRoute(Route.NOTES) }
+    NavRow(t("Open the Bible"), "${edition?.language ?: ""} ${edition?.title ?: ""}".trim(), Icons.AutoMirrored.Outlined.MenuBook) { openRoute(Route.BIBLE) }
 }

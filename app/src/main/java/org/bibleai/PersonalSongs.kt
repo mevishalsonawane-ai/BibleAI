@@ -78,12 +78,12 @@ fun PersonalSongEditor(existing: WorshipSong?, catalog: Map<String,WorshipSong>,
     val scope = rememberCoroutineScope()
     val duplicate = catalog.values.any { it.id != existing?.id && it.title.equals(title.trim(), ignoreCase=true) }
     val aligned = alignedLyrics(original,roman)
-    AlertDialog(onDismissRequest=close,title={Text(if(existing==null) "Add your song" else "Edit your song")},text={
+    AlertDialog(onDismissRequest=close,title={Text(if(existing==null) t("Add your song") else t("Edit your song"))},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Choice("Language",languages.map { it.language },languages.find { it.languageTag==language }?.language ?: language) { language=languages[it].languageTag }
-            OutlinedTextField(title,{title=it.take(100)},singleLine=true,label={Text("Song title")})
-            if(duplicate) Text("Another song has this title. Both will be kept.", style=MaterialTheme.typography.bodySmall)
-            OutlinedTextField(original,{original=it.take(24000)},enabled=!busy,label={Text("Original lyrics")},maxLines=7)
+            Choice(t("Language"),languages.map { it.language },languages.find { it.languageTag==language }?.language ?: language) { language=languages[it].languageTag }
+            OutlinedTextField(title,{title=it.take(100)},singleLine=true,label={Text(t("Song title"))})
+            if(duplicate) Text(t("Another song has this title. Both will be kept."), style=MaterialTheme.typography.bodySmall)
+            OutlinedTextField(original,{original=it.take(24000)},enabled=!busy,label={Text(t("Original lyrics"))},maxLines=7)
             if(Build.VERSION.SDK_INT>=29 && language!="en") {
                 TextButton(enabled=original.isNotBlank() && roman.isBlank() && !busy,onClick={
                     busy=true
@@ -94,18 +94,18 @@ fun PersonalSongEditor(existing: WorshipSong?, catalog: Map<String,WorshipSong>,
                                 val converter=android.icu.text.Transliterator.getInstance("Any-Latin")
                                 input.lines().joinToString("\n") { converter.transliterate(it) }
                             }
-                            notice="Review the suggested pronunciation before saving."
-                        } catch (_: IllegalArgumentException) { notice="Roman suggestions are unavailable. You can enter lyrics below." }
+                            notice=t("Review the suggested pronunciation before saving.")
+                        } catch (_: IllegalArgumentException) { notice=t("Roman suggestions are unavailable. You can enter lyrics below.") }
                         finally { busy=false }
                     }
-                }) {Text(if(busy) "Preparing…" else "Suggest Roman lyrics")}
+                }) {Text(if(busy) t("Preparing…") else t("Suggest Roman lyrics"))}
             }
             if(notice.isNotEmpty()) Text(notice)
-            OutlinedTextField(roman,{roman=it.take(48000)},enabled=!busy,label={Text("Roman lyrics (optional)")},isError=!aligned,maxLines=7)
-            if(!aligned) Text("Match each original line and blank stanza break.")
-            OutlinedTextField(credit,{credit=it.take(240)},label={Text("Writer or source (optional)")})
+            OutlinedTextField(roman,{roman=it.take(48000)},enabled=!busy,label={Text(t("Roman lyrics (optional)"))},isError=!aligned,maxLines=7)
+            if(!aligned) Text(t("Match each original line and blank stanza break."))
+            OutlinedTextField(credit,{credit=it.take(240)},label={Text(t("Writer or source (optional)"))})
         }
     }, confirmButton={Button(enabled=!busy && aligned && title.isNotBlank() && original.isNotBlank(),onClick={
         save(WorshipSong(title.trim(),title.trim(),original.trim(),roman.trim().ifEmpty { null },credit.trim(),language,existing?.id ?: ""))
-    }){Text("Save song")}}, dismissButton={TextButton(onClick=close){Text("Cancel")}})
+    }){Text(t("Save song"))}}, dismissButton={TextButton(onClick=close){Text(t("Cancel"))}})
 }

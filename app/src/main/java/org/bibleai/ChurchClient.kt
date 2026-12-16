@@ -69,15 +69,15 @@ class ChurchClient(context: Context) {
 
     private fun parseError(code: Int, body: String) = ChurchException(
         runCatching { JSONObject(body).getString("error") }.getOrNull() ?: when (code) {
-            401 -> "This phone is no longer signed in to your church."
-            403 -> "You don’t have permission to do that."
-            404 -> "Not found on the church server."
-            else -> "The church server returned an error ($code)."
+            401 -> t("This phone is no longer signed in to your church.")
+            403 -> t("You don’t have permission to do that.")
+            404 -> t("Not found on the church server.")
+            else -> t("The church server returned an error ({0}).", code)
         })
 
     private suspend fun call(method: String, path: String, body: JSONObject? = null, base: String? = server, token: String? = prefs.getString("token", null)): String =
         withContext(Dispatchers.IO) {
-            val root = base ?: throw ChurchException("Connect to your church first.")
+            val root = base ?: throw ChurchException(t("Connect to your church first."))
             val connection = (URL(root + path).openConnection() as HttpURLConnection).apply {
                 requestMethod = method; connectTimeout = 15_000; readTimeout = 20_000
                 setRequestProperty("Accept", "application/json")
@@ -91,12 +91,12 @@ class ChurchClient(context: Context) {
                 if (code >= 400) throw parseError(code, text)
                 text
             } catch (e: IOException) {
-                throw ChurchException("Could not reach the church server. Check the address and your internet connection.")
+                throw ChurchException(t("Could not reach the church server. Check the address and your internet connection."))
             } finally { connection.disconnect() }
         }
 
     suspend fun connect(serverInput: String, displayName: String) {
-        val base = normalizeServerUrl(serverInput) ?: throw ChurchException("Enter the https:// address your church gave you.")
+        val base = normalizeServerUrl(serverInput) ?: throw ChurchException(t("Enter the https:// address your church gave you."))
         val account = JSONObject(call("POST", "/v1/users", JSONObject().put("name", displayName.trim()), base = base, token = null))
         prefs.edit().putString("server", base).putString("token", account.getString("token"))
             .putLong("user", account.getLong("id")).putString("name", account.getString("name")).apply()

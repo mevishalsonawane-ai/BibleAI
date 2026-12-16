@@ -26,7 +26,7 @@ import java.util.Date
 fun ChurchScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, store: ScriptureStore, edition: Edition?,
                  editions: List<Edition>, open: (String, String, String) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(prefs.getInt("church-tab", 0).coerceIn(0, 1)) }
-    Segments(listOf("Service plan", "My church"), tab, Modifier.padding(bottom = 16.dp)) { tab = it; prefs.edit().putInt("church-tab", it).apply() }
+    Segments(listOf(t("Service plan"), t("My church")), tab, Modifier.padding(bottom = 16.dp)) { tab = it; prefs.edit().putInt("church-tab", it).apply() }
     if (tab == 0) LocalService(prefs, catalog, store, edition, editions.firstOrNull()) { item ->
         open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition)
     } else ChurchGroups(prefs) { item -> open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition) }
@@ -51,7 +51,7 @@ private fun ChurchGroups(prefs: SharedPreferences, openItem: (ServiceItem) -> Un
     fun act(block: suspend () -> Unit): Any = scope.launch {
         busy.running = true; busy.error = null
         try { block() } catch (e: CancellationException) { throw e }
-        catch (e: ChurchException) { busy.error = e.message } catch (e: Exception) { busy.error = "Something went wrong: ${e.message}" }
+        catch (e: ChurchException) { busy.error = e.message } catch (e: Exception) { busy.error = t("Something went wrong: {0}", e.message) }
         finally { busy.running = false }
     }
     LaunchedEffect(signedIn, refresh) { if (signedIn) act { groups = client.groups() } }
@@ -64,26 +64,26 @@ private fun ChurchGroups(prefs: SharedPreferences, openItem: (ServiceItem) -> Un
     val group = list.firstOrNull { it.id == selectedId } ?: list.firstOrNull()
 
     if (groups != null && list.isEmpty()) {
-        Text("You’re signed in as ${client.name}. Join your church with the code an admin gave you, or start a new group for your church.",
+        Text(t("You’re signed in as {0}. Join your church with the code an admin gave you, or start a new group for your church.", client.name),
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (list.size > 1) Choice("Church", list.map { it.name }, group?.name.orEmpty()) { selectedId = list[it].id }
+    if (list.size > 1) Choice(t("Church"), list.map { it.name }, group?.name.orEmpty()) { selectedId = list[it].id }
 
     if (group != null) {
         Text(group.name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp))
-        Text(when { !group.active -> "Waiting for an admin to approve you"; group.admin -> "You are an admin"
-            group.canPublish -> "You can publish to this church"; else -> "Member" },
+        Text(when { !group.active -> t("Waiting for an admin to approve you"); group.admin -> t("You are an admin")
+            group.canPublish -> t("You can publish to this church"); else -> t("Member") },
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!group.active) {
-            Text("You’ll see announcements and service orders here once you’re approved.", modifier = Modifier.padding(vertical = 12.dp))
-            OutlinedButton(onClick = { refresh++ }) { Text("Check again") }
+            Text(t("You’ll see announcements and service orders here once you’re approved."), modifier = Modifier.padding(vertical = 12.dp))
+            OutlinedButton(onClick = { refresh++ }) { Text(t("Check again")) }
         } else ChurchGroupDetail(prefs, client, group, busy, ::act, openItem)
     }
 
-    SectionTitle("Join or start a church")
+    SectionTitle(t("Join or start a church"))
     JoinOrCreate(client, busy, ::act) { joined -> selectedId = joined.id; refresh++ }
     TextButton(onClick = { client.signOut(); signedIn = false; groups = null }, modifier = Modifier.padding(top = 16.dp)) {
-        Text("Sign out of ${client.server?.removePrefix("https://")}")
+        Text(t("Sign out of {0}", client.server?.removePrefix("https://")))
     }
 }
 
@@ -91,16 +91,16 @@ private fun ChurchGroups(prefs: SharedPreferences, openItem: (ServiceItem) -> Un
 private fun ConnectChurch(client: ChurchClient, busy: Busy, act: (suspend () -> Unit) -> Any, done: () -> Unit) {
     var server by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
-    Text("Your church’s private group", style = MaterialTheme.typography.headlineSmall)
-    Text("Receive announcements and follow the order of service your pastor publishes. Your Bible, notes and songs stay on this phone either way.",
+    Text(t("Your church’s private group"), style = MaterialTheme.typography.headlineSmall)
+    Text(t("Receive announcements and follow the order of service your pastor publishes. Your Bible, notes and songs stay on this phone either way."),
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
-    OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Church server address") },
+    OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("Church server address")) },
         placeholder = { Text("church.example.org") })
-    OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Your name, as your church knows you") })
+    OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(t("Your name, as your church knows you")) })
     busy.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
     Button(enabled = !busy.running && server.isNotBlank() && name.isNotBlank(), modifier = Modifier.padding(top = 12.dp),
-        onClick = { act { client.connect(server, name); done() } }) { Text(if (busy.running) "Connecting…" else "Connect") }
-    Text("Ask your church office for the address. Churches can run their own server; see server/README.md in the project.",
+        onClick = { act { client.connect(server, name); done() } }) { Text(if (busy.running) t("Connecting…") else t("Connect")) }
+    Text(t("Ask your church office for the address. Churches can run their own server; see server/README.md in the project."),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
 }
 
@@ -109,13 +109,13 @@ private fun JoinOrCreate(client: ChurchClient, busy: Busy, act: (suspend () -> U
     var code by rememberSaveable { mutableStateOf("") }
     var newName by rememberSaveable { mutableStateOf("") }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(code, { code = it.uppercase().take(12) }, Modifier.weight(1f), singleLine = true, label = { Text("Invite code") },
+        OutlinedTextField(code, { code = it.uppercase().take(12) }, Modifier.weight(1f), singleLine = true, label = { Text(t("Invite code")) },
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
-        Button(enabled = !busy.running && code.length >= 8, onClick = { act { joined(client.join(code)); code = "" } }) { Text("Join") }
+        Button(enabled = !busy.running && code.length >= 8, onClick = { act { joined(client.join(code)); code = "" } }) { Text(t("Join")) }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-        OutlinedTextField(newName, { newName = it.take(80) }, Modifier.weight(1f), singleLine = true, label = { Text("New church group name") })
-        OutlinedButton(enabled = !busy.running && newName.isNotBlank(), onClick = { act { joined(client.createGroup(newName)); newName = "" } }) { Text("Start") }
+        OutlinedTextField(newName, { newName = it.take(80) }, Modifier.weight(1f), singleLine = true, label = { Text(t("New church group name")) })
+        OutlinedButton(enabled = !busy.running && newName.isNotBlank(), onClick = { act { joined(client.createGroup(newName)); newName = "" } }) { Text(t("Start")) }
     }
 }
 
@@ -135,34 +135,34 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
         if (group.canPublish) {
-            Button(onClick = { composing = "announcement" }) { Text("Announce") }
-            OutlinedButton(onClick = { composing = "event" }) { Text("Add an event") }
+            Button(onClick = { composing = "announcement" }) { Text(t("Announce")) }
+            OutlinedButton(onClick = { composing = "event" }) { Text(t("Add an event")) }
             val draft = loadItems(prefs, "service-published") ?: loadItems(prefs, "service-draft") ?: startingService
             OutlinedButton(enabled = draft != null && !busy.running, onClick = { act {
-                client.publish(group.id, "service", "Order of service · " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()), encode(draft!!))
+                client.publish(group.id, "service", t("Order of service · {0}", DateFormat.getDateInstance(DateFormat.MEDIUM, Ui.locale).format(Date())), encode(draft))
                 reload++
-            } }) { Text("Share service plan") }
+            } }) { Text(t("Share service plan")) }
         }
-        OutlinedButton(onClick = { composing = "prayer" }) { Text("Ask for prayer") }
+        OutlinedButton(onClick = { composing = "prayer" }) { Text(t("Ask for prayer")) }
     }
 
-    SectionTitle("From your church")
-    if (posts.isEmpty() && !busy.running) Text("Nothing posted yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SectionTitle(t("From your church"))
+    if (posts.isEmpty() && !busy.running) Text(t("Nothing posted yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
     val praying = remember { mutableStateOf(prefs.getStringSet("praying-posts", emptySet()).orEmpty()) }
     posts.forEach { post ->
         val event = if (post.kind == "event") decodeEvent(post.body) else null
         val detail = when (post.kind) {
-            "service" -> "Service order from ${post.author}"
-            "event" -> listOfNotNull(event?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it.startsAt)) },
+            "service" -> t("Service order from {0}", post.author)
+            "event" -> listOfNotNull(event?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Ui.locale).format(Date(it.startsAt)) },
                 event?.place?.takeIf { it.isNotBlank() }).joinToString(" · ")
-            "prayer" -> "Prayer request from ${post.author}" + if ("${post.id}" in praying.value) " · you are praying" else ""
+            "prayer" -> t("Prayer request from {0}", post.author) + if ("${post.id}" in praying.value) t(" · you are praying") else ""
             else -> post.body.take(160) + " — ${post.author}"
         }
         NavRow(post.title, detail, when (post.kind) {
             "service" -> Icons.AutoMirrored.Outlined.EventNote; "event" -> Icons.Outlined.Event
             "prayer" -> Icons.Outlined.VolunteerActivism; else -> Icons.Outlined.Campaign },
             trailing = if (group.admin || post.authorId == client.userId) ({
-                TextButton(onClick = { act { client.deletePost(group.id, post.id); reload++ } }) { Text("Delete") }
+                TextButton(onClick = { act { client.deletePost(group.id, post.id); reload++ } }) { Text(t("Delete")) }
             }) else null) { if (post.kind == "service") following = post else viewing = post }
     }
 
@@ -170,7 +170,7 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
         val event = if (post.kind == "event") decodeEvent(post.body) else null
         Sheet(post.title, { viewing = null }) {
             if (event != null) {
-                Text(DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.SHORT).format(Date(event.startsAt)), style = MaterialTheme.typography.titleMedium)
+                Text(DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.SHORT, Ui.locale).format(Date(event.startsAt)), style = MaterialTheme.typography.titleMedium)
                 if (event.place.isNotBlank()) Text(event.place, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (event.details.isNotBlank()) Text(event.details, modifier = Modifier.padding(top = 8.dp))
                 Button(modifier = Modifier.padding(top = 12.dp), onClick = {
@@ -181,16 +181,16 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
                         .putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION, event.place)
                         .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, "${group.name}\n${event.details}".trim())
                     runCatching { context.startActivity(insert) }
-                }) { Text("Add to my calendar") }
+                }) { Text(t("Add to my calendar")) }
             } else Text(post.body.ifBlank { " " }, style = MaterialTheme.typography.bodyLarge)
-            Text("Posted by ${post.author} · ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(post.createdAt))}",
+            Text(t("Posted by {0} · {1}", post.author, DateFormat.getDateInstance(DateFormat.MEDIUM, Ui.locale).format(Date(post.createdAt))),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             if (post.kind == "prayer") {
                 val mine = "${post.id}" in praying.value
                 FilledTonalButton(enabled = !mine, modifier = Modifier.padding(top = 8.dp), onClick = {
                     praying.value = praying.value + "${post.id}"
                     prefs.edit().putStringSet("praying-posts", praying.value).apply()
-                }) { Text(if (mine) "You are praying for this" else "I will pray") }
+                }) { Text(if (mine) t("You are praying for this") else t("I will pray")) }
             }
         }
     }
@@ -202,48 +202,48 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
                 Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 6.dp)) {
                     Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.width(28.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(item.title, style = MaterialTheme.typography.titleMedium)
+                        Text(t(item.title), style = MaterialTheme.typography.titleMedium)
                         if (item.person.isNotBlank()) Text(item.person, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (item.target.isNotEmpty()) TextButton(onClick = { following = null; openItem(item) }) { Text("Open") }
+                    if (item.target.isNotEmpty()) TextButton(onClick = { following = null; openItem(item) }) { Text(t("Open")) }
                 }
             }
-            OutlinedButton(onClick = { prefs.edit().putString("service-draft", post.body).apply(); following = null }) { Text("Copy to my service plan") }
+            OutlinedButton(onClick = { prefs.edit().putString("service-draft", post.body).apply(); following = null }) { Text(t("Copy to my service plan")) }
         }
     }
 
-    SectionTitle("People", action = if (group.admin) ({
-        TextButton(onClick = { act { invite = client.invite(group.id) } }) { Icon(Icons.Outlined.PersonAdd, null); Spacer(Modifier.width(6.dp)); Text("Invite") }
+    SectionTitle(t("People"), action = if (group.admin) ({
+        TextButton(onClick = { act { invite = client.invite(group.id) } }) { Icon(Icons.Outlined.PersonAdd, null); Spacer(Modifier.width(6.dp)); Text(t("Invite")) }
     }) else null)
     invite?.let { inv ->
         Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(inv.code, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Monospace))
-                Text("Valid until ${DateFormat.getDateInstance().format(Date(inv.expiresAt))}. People who use it wait for your approval.")
+                Text(t("Valid until {0}. People who use it wait for your approval.", DateFormat.getDateInstance(DateFormat.MEDIUM, Ui.locale).format(Date(inv.expiresAt))))
                 TextButton(onClick = {
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
-                        "Join ${group.name} in Divine Harmony.\nServer: ${client.server}\nInvite code: ${inv.code}"), null))
-                }) { Text("Share invite") }
+                        t("Join {0} in Divine Harmony.\nServer: {1}\nInvite code: {2}", group.name, client.server, inv.code)), null))
+                }) { Text(t("Share invite")) }
             }
         }
     }
     members.sortedBy { it.status != "PENDING" }.forEach { m ->
         var menu by remember(m.userId) { mutableStateOf(false) }
-        NavRow(m.name, if (m.status == "PENDING") "Asked to join" else m.role.lowercase().replaceFirstChar { it.uppercase() },
+        NavRow(m.name, if (m.status == "PENDING") t("Asked to join") else m.role.lowercase().replaceFirstChar { it.uppercase() },
             trailing = when {
                 group.admin && m.status == "PENDING" -> ({
-                    Row { TextButton(onClick = { act { client.approve(group.id, m.userId); reload++ } }) { Text("Approve") }
-                        TextButton(onClick = { act { client.remove(group.id, m.userId); reload++ } }) { Text("Decline") } }
+                    Row { TextButton(onClick = { act { client.approve(group.id, m.userId); reload++ } }) { Text(t("Approve")) }
+                        TextButton(onClick = { act { client.remove(group.id, m.userId); reload++ } }) { Text(t("Decline")) } }
                 })
                 group.admin && m.userId != client.userId -> ({
                     Box {
-                        TextButton(onClick = { menu = true }) { Text("Change") }
+                        TextButton(onClick = { menu = true }) { Text(t("Change")) }
                         DropdownMenu(menu, { menu = false }) {
-                            listOf("ADMIN" to "Make admin", "CONTRIBUTOR" to "Can publish", "MEMBER" to "Member only").forEach { (role, label) ->
+                            listOf("ADMIN" to t("Make admin"), "CONTRIBUTOR" to t("Can publish"), "MEMBER" to t("Member only")).forEach { (role, label) ->
                                 DropdownMenuItem(text = { Text(label) }, enabled = role != m.role,
                                     onClick = { menu = false; act { client.setRole(group.id, m.userId, role); reload++ } })
                             }
-                            DropdownMenuItem(text = { Text("Remove from church") }, onClick = { menu = false; act { client.remove(group.id, m.userId); reload++ } })
+                            DropdownMenuItem(text = { Text(t("Remove from church")) }, onClick = { menu = false; act { client.remove(group.id, m.userId); reload++ } })
                         }
                     }
                 })
@@ -251,7 +251,7 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
             }) {}
     }
     if (!group.admin) TextButton(onClick = { act { client.remove(group.id, client.userId); reload++ } }, modifier = Modifier.padding(top = 8.dp)) {
-        Text("Leave ${group.name}")
+        Text(t("Leave {0}", group.name))
     }
 
     composing?.let { kind ->
@@ -259,31 +259,31 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
         var body by rememberSaveable(kind) { mutableStateOf("") }
         var place by rememberSaveable(kind) { mutableStateOf("") }
         var startsAt by rememberSaveable(kind) { mutableLongStateOf(nextSunday10am()) }
-        val heading = when (kind) { "event" -> "Add an event"; "prayer" -> "Ask for prayer"; else -> "Post an announcement" }
+        val heading = when (kind) { "event" -> t("Add an event"); "prayer" -> t("Ask for prayer"); else -> t("Post an announcement") }
         Sheet(heading, { composing = null }) {
             OutlinedTextField(title, { title = it.take(140) }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(when (kind) { "event" -> "Event name"; "prayer" -> "What should we pray for?"; else -> "Title" }) })
+                label = { Text(when (kind) { "event" -> t("Event name"); "prayer" -> t("What should we pray for?"); else -> t("Title") }) })
             if (kind == "event") {
                 val cal = java.util.Calendar.getInstance().apply { timeInMillis = startsAt }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         android.app.DatePickerDialog(context, { _, y, m, d -> startsAt = cal.apply { set(y, m, d) }.timeInMillis },
                             cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH)).show()
-                    }) { Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(startsAt))) }
+                    }) { Text(DateFormat.getDateInstance(DateFormat.MEDIUM, Ui.locale).format(Date(startsAt))) }
                     OutlinedButton(onClick = {
                         android.app.TimePickerDialog(context, { _, h, min -> startsAt = cal.apply { set(java.util.Calendar.HOUR_OF_DAY, h); set(java.util.Calendar.MINUTE, min) }.timeInMillis },
                             cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(context)).show()
-                    }) { Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(startsAt))) }
+                    }) { Text(DateFormat.getTimeInstance(DateFormat.SHORT, Ui.locale).format(Date(startsAt))) }
                 }
-                OutlinedTextField(place, { place = it.take(140) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Place (optional)") })
+                OutlinedTextField(place, { place = it.take(140) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("Place (optional)")) })
             }
             OutlinedTextField(body, { body = it.take(4000) }, Modifier.fillMaxWidth().heightIn(min = 120.dp),
-                label = { Text(if (kind == "prayer") "Details (optional)" else "Message") })
-            if (kind == "prayer") Text("Everyone in ${group.name} will see this.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                label = { Text(if (kind == "prayer") t("Details (optional)") else t("Message")) })
+            if (kind == "prayer") Text(t("Everyone in {0} will see this.", group.name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(enabled = title.isNotBlank() && !busy.running, onClick = { act {
                 client.publish(group.id, kind, title, if (kind == "event") encodeEvent(ChurchEvent(startsAt, place.trim(), body.trim())) else body)
                 composing = null; reload++
-            } }) { Text(when (kind) { "event" -> "Add event"; "prayer" -> "Ask ${group.name} to pray"; else -> "Post to ${group.name}" }) }
+            } }) { Text(when (kind) { "event" -> t("Add event"); "prayer" -> t("Ask {0} to pray", group.name); else -> t("Post to {0}", group.name) }) }
         }
     }
 }

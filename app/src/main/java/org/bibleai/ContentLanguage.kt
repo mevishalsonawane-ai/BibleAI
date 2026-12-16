@@ -33,10 +33,10 @@ fun ContentLanguageDialog(
     var selection by rememberSaveable { mutableStateOf(suggested) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (onboarding) stringResource(R.string.app_name) else "Default content language") },
+        title = { Text(if (onboarding) stringResource(R.string.app_name) else t("Default content language")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Choose a default language for the Bible and worship songs.")
+                Text(t("Choose a default language for the Bible and worship songs."))
                 languages.forEach { edition ->
                     FilterChip(
                         modifier = Modifier.fillMaxWidth(),
@@ -47,9 +47,9 @@ fun ContentLanguageDialog(
                 }
             }
         },
-        confirmButton = { Button(onClick = { onSave(selection) }) { Text(if (onboarding) "Continue" else "Save") } },
+        confirmButton = { Button(onClick = { onSave(selection) }) { Text(if (onboarding) t("Continue") else t("Save")) } },
         dismissButton = {
-            if (!onboarding) TextButton(onClick = onDismiss) { Text("Cancel") }
+            if (!onboarding) TextButton(onClick = onDismiss) { Text(t("Cancel")) }
         },
     )
 }

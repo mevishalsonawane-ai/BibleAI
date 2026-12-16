@@ -26,11 +26,11 @@ fun SongsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, lan
     var favorites by remember(catalog) { mutableStateOf(prefs.getStringSet("favorite-songs", emptySet()).orEmpty().toSet()) }
 
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.extraLarge,
-        leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text("Search titles and lyrics, any script") })
+        leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(t("Search titles and lyrics, any script")) })
     LazyRow(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { FilterChip(onlyFavorites, { onlyFavorites = !onlyFavorites }, label = { Text("Saved") },
+        item { FilterChip(onlyFavorites, { onlyFavorites = !onlyFavorites }, label = { Text(t("Saved")) },
             leadingIcon = { Icon(if (onlyFavorites) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, null, Modifier.size(18.dp)) }) }
-        item { FilterChip(filter == "all", { filter = "all" }, label = { Text("All languages") }) }
+        item { FilterChip(filter == "all", { filter = "all" }, label = { Text(t("All languages")) }) }
         items(languages, key = { it.languageTag }) { lang ->
             FilterChip(filter == lang.languageTag, { filter = lang.languageTag },
                 label = { Text(lang.language, fontFamily = contentFont(lang.languageTag)) })
@@ -38,27 +38,27 @@ fun SongsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, lan
     }
     val results = catalog.values.filter { (!onlyFavorites || it.id in favorites) && (filter == "all" || it.languageTag == filter) && it.matches(query) }
         .sortedWith(compareBy({ !it.personal }, { it.title }))
-    if (results.isEmpty()) EmptyState(if (onlyFavorites) "No saved songs here" else "No songs found",
-        if (onlyFavorites) "Tap the heart on a song to keep it here." else "Try another spelling, or add the song yourself.") {
-        OutlinedButton(onClick = { adding = true }) { Text("Add a song") }
+    if (results.isEmpty()) EmptyState(if (onlyFavorites) t("No saved songs here") else t("No songs found"),
+        if (onlyFavorites) t("Tap the heart on a song to keep it here.") else t("Try another spelling, or add the song yourself.")) {
+        OutlinedButton(onClick = { adding = true }) { Text(t("Add a song")) }
     }
     results.forEach { song ->
         val saved = song.id in favorites
         NavRow(song.title, listOfNotNull(languages.find { it.languageTag == song.languageTag }?.language,
-            if (song.personal) "Added by you" else null).joinToString(" · "),
+            if (song.personal) t("Added by you") else null).joinToString(" · "),
             titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = contentFont(song.languageTag)),
             trailing = {
                 IconButton(onClick = {
                     favorites = if (saved) favorites - song.id else favorites + song.id
                     prefs.edit().putStringSet("favorite-songs", favorites).apply()
-                }) { Icon(if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (saved) "Remove from saved" else "Save song",
+                }) { Icon(if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (saved) t("Remove from saved") else t("Save song"),
                     tint = if (saved) LocalHarmony.current.lamp else MaterialTheme.colorScheme.outline) }
             }) { openSong(song.id) }
     }
     if (results.isNotEmpty()) TextButton(onClick = { adding = true }, modifier = Modifier.padding(top = 8.dp)) {
-        Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text("Add a song")
+        Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(t("Add a song"))
     }
-    Text("The library includes public-domain hymns and short original refrains. Add the songs your church sings; they stay on this phone.",
+    Text(t("The library includes public-domain hymns and short original refrains. Add the songs your church sings; they stay on this phone."),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
     if (adding) PersonalSongEditor(null, catalog, languages, if (filter == "all") defaultLanguage else filter, { adding = false }) { song ->
         val saved = savePersonalSong(prefs, song); adding = false; onCatalogChanged(); openSong(saved.id)
@@ -69,7 +69,7 @@ fun SongsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, lan
 fun LyricsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, id: String, languages: List<Edition>,
                  onCatalogChanged: () -> Unit, onDeleted: () -> Unit) {
     val song = catalog[id] ?: catalog.values.firstOrNull { it.title == id }
-    if (song == null) { EmptyState("This song is no longer in your library", "It may have been deleted on this phone."); return }
+    if (song == null) { EmptyState(t("This song is no longer in your library"), t("It may have been deleted on this phone.")); return }
     var mode by rememberSaveable { mutableStateOf(prefs.getString("lyrics", "Both")?.takeIf { it in listOf("Original", "Roman", "Both") } ?: "Both") }
     var presenting by rememberSaveable(song.id) { mutableStateOf(false) }
     var editing by rememberSaveable(song.id) { mutableStateOf(false) }
@@ -78,24 +78,24 @@ fun LyricsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, id
 
     Text(song.title, style = MaterialTheme.typography.headlineMedium, fontFamily = contentFont(song.languageTag))
     if (song.credit.isNotBlank()) Text(song.credit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (song.roman != null) Segments(listOf("Original", "Roman", "Both"), listOf("Original", "Roman", "Both").indexOf(mode),
+    if (song.roman != null) Segments(listOf(t("Original"), t("Roman"), t("Both")), listOf(t("Original"), t("Roman"), t("Both")).indexOf(mode),
         Modifier.padding(top = 16.dp)) { i -> mode = listOf("Original", "Roman", "Both")[i]; prefs.edit().putString("lyrics", mode).apply() }
     Text(song.lyrics(mode), style = readingStyle(if (mode == "Roman" && song.roman != null) "en" else song.languageTag, 20),
         modifier = Modifier.padding(vertical = 20.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = { presenting = true }) { Text("Present") }
-        OutlinedButton(enabled = !added, onClick = { addSongToDraft(prefs, song); added = true }) { Text(if (added) "Added to service" else "Add to service") }
+        Button(onClick = { presenting = true }) { Text(t("Present")) }
+        OutlinedButton(enabled = !added, onClick = { addSongToDraft(prefs, song); added = true }) { Text(if (added) t("Added to service") else t("Add to service")) }
     }
     if (song.personal) Row(Modifier.padding(top = 8.dp)) {
-        TextButton(onClick = { editing = true }) { Text("Edit") }
-        TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
+        TextButton(onClick = { editing = true }) { Text(t("Edit")) }
+        TextButton(onClick = { confirmDelete = true }) { Text(t("Delete")) }
     }
     if (presenting) WorshipDisplay(song, mode) { presenting = false }
     if (editing) PersonalSongEditor(song, catalog, languages, song.languageTag, { editing = false }) { updated ->
         savePersonalSong(prefs, updated); editing = false; onCatalogChanged()
     }
-    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Delete “${song.title}”?") },
-        text = { Text("This removes the song from this phone. Services that list it will show its title only.") },
-        confirmButton = { TextButton(onClick = { deletePersonalSong(prefs, song.id); confirmDelete = false; onCatalogChanged(); onDeleted() }) { Text("Delete song") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep song") } })
+    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text(t("Delete “{0}”?", song.title)) },
+        text = { Text(t("This removes the song from this phone. Services that list it will show its title only.")) },
+        confirmButton = { TextButton(onClick = { deletePersonalSong(prefs, song.id); confirmDelete = false; onCatalogChanged(); onDeleted() }) { Text(t("Delete song")) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(t("Keep song")) } })
 }

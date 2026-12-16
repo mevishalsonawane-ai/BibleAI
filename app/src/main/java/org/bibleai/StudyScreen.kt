@@ -42,14 +42,14 @@ fun StudyScreen(store: ScriptureStore, edition: Edition, editions: List<Edition>
     var job by remember { mutableStateOf<Job?>(null) }
     var modelReady by remember { mutableStateOf(LocalModel.installed(context)) }
 
-    Text("Ask a question or enter a few words. Divine Harmony finds the passages in your ${edition.language} Bible" +
-        if (modelReady) " and writes a short answer from them, on this phone." else ".",
+    Text(if (modelReady) t("Ask a question or enter a few words. Divine Harmony finds the passages in your {0} Bible and writes a short answer from them, on this phone.", edition.language)
+        else t("Ask a question or enter a few words. Divine Harmony finds the passages in your {0} Bible.", edition.language),
         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth().padding(top = 14.dp), minLines = 2,
-        label = { Text("Your question") }, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = contentFont(edition.languageTag)),
+        label = { Text(t("Your question")) }, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = contentFont(edition.languageTag)),
         trailingIcon = {
             IconButton(enabled = studyTerms(input).isNotEmpty() && !generating, onClick = { asked = input.trim() }) {
-                Icon(Icons.AutoMirrored.Outlined.Send, "Ask")
+                Icon(Icons.AutoMirrored.Outlined.Send, t("Ask"))
             }
         })
     LazyRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -71,11 +71,11 @@ fun StudyScreen(store: ScriptureStore, edition: Edition, editions: List<Edition>
                         LocalModel.answer(context, studyPrompt(asked, edition.language, passages) { edition.books[it]?.first ?: it })
                             .collect { answer = it }
                     } catch (e: CancellationException) { throw e }
-                    catch (e: Throwable) { failure = "The study model could not run: ${e.message ?: e.javaClass.simpleName}. The passages below are still accurate." }
+                    catch (e: Throwable) { failure = t("The study model could not run: {0}. The passages below are still accurate.", e.message ?: e.javaClass.simpleName) }
                     finally { generating = false }
                 }
             }
-            SectionTitle("Answer")
+            SectionTitle(t("Answer"))
             Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when {
@@ -84,26 +84,26 @@ fun StudyScreen(store: ScriptureStore, edition: Edition, editions: List<Edition>
                         }
                         answer.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp))
-                            Text("Reading ${passages.size} passages…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(t("Reading {0} passages…", passages.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         else -> Text(answer, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = contentFont(edition.languageTag)))
                     }
-                    if (generating && answer.isNotEmpty()) TextButton(onClick = { job?.cancel() }) { Text("Stop") }
+                    if (generating && answer.isNotEmpty()) TextButton(onClick = { job?.cancel() }) { Text(t("Stop")) }
                     val cites = citationsIn(answer, passages)
                     if (!generating && cites.any { !it.verified }) Text(
-                        "Not among the passages found, so check before relying on it: " + cites.filter { !it.verified }.joinToString { it.code },
+                        t("Not among the passages found, so check before relying on it: ") + cites.filter { !it.verified }.joinToString { it.code },
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    Text("Written on this phone by a language model. It can be wrong; the passages are the authority.",
+                    Text(t("Written on this phone by a language model. It can be wrong; the passages are the authority."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
 
-        SectionTitle("Passages")
+        SectionTitle(t("Passages"))
         when {
             result == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            result.isFailure -> Text("This Bible could not be searched.")
-            passages.isEmpty() -> EmptyState("No passages matched", "Use a word that appears in the ${edition.language} Bible, like one of the topics above.")
+            result.isFailure -> Text(t("This Bible could not be searched."))
+            passages.isEmpty() -> EmptyState(t("No passages matched"), t("Use a word that appears in the {0} Bible, like one of the topics above.", edition.language))
             else -> passages.forEach { row ->
                 Surface(onClick = { read(row, edition) }, color = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 10.dp)) {
@@ -117,10 +117,10 @@ fun StudyScreen(store: ScriptureStore, edition: Edition, editions: List<Edition>
         }
     }
 
-    SectionTitle("Browse by topic")
+    SectionTitle(t("Browse by topic"))
     TopicBrowser(store, edition, read)
 
-    SectionTitle("Study model")
+    SectionTitle(t("Study model"))
     ModelSetup(onChanged = { modelReady = LocalModel.installed(context); answer = "" })
 }
 
@@ -137,27 +137,25 @@ fun ModelSetup(onChanged: () -> Unit = {}) {
             error = null; copied = 0
             try { LocalModel.import(context, uri) { copied = it }; installed = true; onChanged() }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { error = e.message ?: "The model could not be imported." }
+            catch (e: Exception) { error = e.message ?: t("The model could not be imported.") }
             finally { copied = -1 }
         }
     }
     when {
-        !LocalModel.supportedDevice -> Text("Written answers need a phone with a 64-bit ARM processor. Passage search works on every phone.",
+        !LocalModel.supportedDevice -> Text(t("Written answers need a phone with a 64-bit ARM processor. Passage search works on every phone."),
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        copied >= 0 -> Column { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Copying model · ${Formatter.formatShortFileSize(context, copied)}") }
+        copied >= 0 -> Column { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(t("Copying model · {0}", Formatter.formatShortFileSize(context, copied))) }
         installed -> {
-            Text("Model installed · ${Formatter.formatShortFileSize(context, LocalModel.file(context).length())}. Answers are written on this phone; nothing is sent anywhere.",
+            Text(t("Model installed · {0}. Answers are written on this phone; nothing is sent anywhere.", Formatter.formatShortFileSize(context, LocalModel.file(context).length())),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Replace model") }
-                TextButton(onClick = { scope.launch { LocalModel.remove(context); installed = false; onChanged() } }) { Text("Remove model") }
+                OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text(t("Replace model")) }
+                TextButton(onClick = { scope.launch { LocalModel.remove(context); installed = false; onChanged() } }) { Text(t("Remove model")) }
             }
         }
         else -> {
-            Text("Add a LiteRT-LM model to get written answers. Download a small instruction-tuned model in .litertlm format " +
-                "(for example Gemma 3 1B IT from huggingface.co/litert-community) on this phone, then choose the file. " +
-                "It needs about 1 GB of free space and works offline afterwards.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.padding(top = 8.dp)) { Text("Choose model file") }
+            Text(t("Add a LiteRT-LM model to get written answers. On this phone, download a small instruction-tuned model in .litertlm format (for example Gemma 3 1B IT from huggingface.co/litert-community), then choose the file. It needs about 1 GB of free space and works offline afterwards."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.padding(top = 8.dp)) { Text(t("Choose model file")) }
         }
     }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }

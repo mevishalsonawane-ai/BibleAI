@@ -56,6 +56,7 @@ class DailyReminderReceiver : BroadcastReceiver() {
             try {
                 if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) return@execute
+                Ui.language = Ui.resolve(prefs)
                 val store = ScriptureStore(context)
                 val edition = defaultEdition(store.editions, prefs.getString(CONTENT_LANGUAGE, null),
                     prefs.getString("edition", null)) ?: return@execute
@@ -64,7 +65,7 @@ class DailyReminderReceiver : BroadcastReceiver() {
                 val chapter = ref.substringAfter(" ").substringBefore(":").toInt()
                 val row = store.chapter(edition, book, chapter).find { overlaps(it.verse, ref.substringAfter(":")) } ?: return@execute
                 val manager = context.getSystemService(NotificationManager::class.java)
-                manager.createNotificationChannel(NotificationChannel(channel, "Daily verse", NotificationManager.IMPORTANCE_DEFAULT))
+                manager.createNotificationChannel(NotificationChannel(channel, t("Daily verse"), NotificationManager.IMPORTANCE_DEFAULT))
                 val open = Intent(context, MainActivity::class.java).setAction(DAILY_LINK)
                     .putExtra("reading", ref).putExtra("edition", edition.id)
                 val content = PendingIntent.getActivity(context, 13, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -75,7 +76,7 @@ class DailyReminderReceiver : BroadcastReceiver() {
                     .setAutoCancel(true).setContentIntent(content).build()
                 manager.notify(12, notification)
             } catch (e: Exception) {
-                android.util.Log.w("DailyReading", "Daily reading unavailable", e)
+                android.util.Log.w("DailyReading", t("Daily reading unavailable"), e)
             } finally { pending.finish() }
         }
     }
@@ -99,19 +100,19 @@ fun ReminderSettings() {
         enable(granted)
     }
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-    Text("Send me a verse each day, in my Bible language", modifier = androidx.compose.ui.Modifier.weight(1f))
+    Text(t("Send me a verse each day, in my Bible language"), modifier = androidx.compose.ui.Modifier.weight(1f))
     Switch(checked = enabled, onCheckedChange = {
         if (it && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         else { denied = false; enable(it) }
     })
     }
-    if (denied) Text("Allow notifications in Android settings to receive reminders.")
+    if (denied) Text(t("Allow notifications in Android settings to receive reminders."))
     OutlinedButton(onClick = {
         TimePickerDialog(context, { _, h, m ->
             minutes = h * 60 + m
             prefs.edit().putInt("reminder-time", minutes).apply()
             scheduleReminder(context)
         }, minutes / 60, minutes % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
-    }) { Text(String.format(Locale.getDefault(), "At %02d:%02d", minutes / 60, minutes % 60)) }
+    }) { Text(String.format(Locale.getDefault(), t("At %02d:%02d"), minutes / 60, minutes % 60)) }
 }

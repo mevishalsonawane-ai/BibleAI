@@ -83,6 +83,7 @@ for r in today bible songs study church plans settings notes prayer memory; do s
 shot en-verse-card today card
 prefs hi LIGHT;  shot hi-today today; shot hi-bible bible
 shot hi-verse-card today card
+prefs mr LIGHT;  shot mr-today today; shot mr-church church; shot mr-settings settings; shot mr-study study
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
 prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; shot en-church-groups-dark church
 if church; then

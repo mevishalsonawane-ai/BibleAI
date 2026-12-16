@@ -35,21 +35,21 @@ fun PassagePicker(store: ScriptureStore, ed: Edition, english: Edition, currentB
         Surface(shape = MaterialTheme.shapes.extraLarge) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Go to passage", style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = close) { Text("Close") }
+                    Text(t("Go to passage"), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = close) { Text(t("Close")) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("Book", "Chapter", "Verse").forEachIndexed { i, title ->
-                        FilterChip(selected = stage == i, onClick = { stage = i }, label = { Text(title) })
+                        FilterChip(selected = stage == i, onClick = { stage = i }, label = { Text(t(title)) })
                     }
                 }
                 if (stage == 0) {
                     OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Book or reference") }, placeholder = { Text("John 3:16") })
+                        label = { Text(t("Book or reference")) }, placeholder = { Text(t("John 3:16")) })
                 } else Text(if (stage == 1) ed.books.getValue(book).first else "${ed.books.getValue(book).first} $chapter",
                     fontFamily = contentFont(ed.languageTag))
                 if (stage == 0 && query.isEmpty() && recent.isNotEmpty()) {
-                    Text("Recently opened", style = MaterialTheme.typography.labelLarge)
+                    Text(t("Recently opened"), style = MaterialTheme.typography.labelLarge)
                     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(recent.size) { index ->
                             val ref = recent[index]
@@ -62,8 +62,8 @@ fun PassagePicker(store: ScriptureStore, ed: Edition, english: Edition, currentB
                 if (stage == 0 && direct != null) {
                     val result = scriptureResult(ed.id, direct.book, direct.chapter) { store.chapter(ed, direct.book, direct.chapter) }
                     val verse = result?.getOrNull()?.find { overlaps(it.verse, direct.verse.toString()) }
-                    if (verse != null) Button(onClick = { go(verse.key) }) { Text("Open ${ed.books.getValue(direct.book).first} ${direct.chapter}:${verse.verse}") }
-                    else Text(if (result == null) "Finding verse…" else "Verse unavailable in this edition.")
+                    if (verse != null) Button(onClick = { go(verse.key) }) { Text(t("Open {0} {1}:{2}", ed.books.getValue(direct.book).first, direct.chapter, verse.verse)) }
+                    else Text(if (result == null) t("Finding verse…") else t("Verse unavailable in this edition."))
                 } else {
                     val result = if (stage == 2) scriptureResult(ed.id, book, chapter) { store.chapter(ed, book, chapter) } else null
                     val keys = when (stage) {
@@ -73,9 +73,9 @@ fun PassagePicker(store: ScriptureStore, ed: Edition, english: Edition, currentB
                         else -> result?.getOrNull().orEmpty().map { it.verse }
                     }
                     if (keys.isEmpty()) Text(when {
-                        stage == 0 -> "No matching book"
-                        result == null -> "Opening chapter…"
-                        else -> "Chapter unavailable"
+                        stage == 0 -> t("No matching book")
+                        result == null -> t("Opening chapter…")
+                        else -> t("Chapter unavailable")
                     })
                     key(stage, book, chapter, query) {
                         LazyVerticalGrid(columns = GridCells.Fixed(if (stage == 0) 2 else 4),

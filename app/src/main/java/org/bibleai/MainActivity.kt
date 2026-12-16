@@ -88,6 +88,9 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
     val editions = catalog?.getOrNull().orEmpty()
     val languages = editions.distinctBy { it.languageTag }
     var language by rememberSaveable { mutableStateOf(prefs.getString(CONTENT_LANGUAGE, null)) }
+    var uiChoice by rememberSaveable { mutableStateOf(prefs.getString(Ui.PREF, "auto") ?: "auto") }
+    val uiLanguage = Ui.resolve(uiChoice, language)
+    Ui.language = uiLanguage
     var choosingLanguage by rememberSaveable { mutableStateOf(false) }
     var dataVersion by remember { mutableIntStateOf(0) } // bumps after a restore so screens re-read storage
     val edition = defaultEdition(editions, language, prefs.getString("edition", null))
@@ -120,7 +123,8 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
         else -> stack.lastOrNull { it in Route.tabs } ?: Route.TODAY
     }
 
-    HarmonyTheme(themeMode) {
+    // Re-create the screens when the interface language changes, so every string is read again.
+    key(uiLanguage) { HarmonyTheme(themeMode) {
         if (languages.isNotEmpty() && (languages.none { it.languageTag == language } || choosingLanguage)) {
             ContentLanguageDialog(languages, edition?.languageTag ?: "en", onboarding = languages.none { it.languageTag == language },
                 onDismiss = { choosingLanguage = false }) { tag ->
@@ -131,18 +135,18 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
             topBar = {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    if (route !in Route.tabs) IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    if (route !in Route.tabs) IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) }
                     else Spacer(Modifier.width(12.dp))
-                    Text(titleOf(route), style = if (route in Route.tabs) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall,
+                    Text(t(titleOf(route)), style = if (route in Route.tabs) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.weight(1f).padding(vertical = 10.dp).semantics { heading() })
-                    if (route in Route.tabs) IconButton(onClick = { open(Route.SETTINGS) }) { Icon(Icons.Outlined.Settings, "Settings") }
+                    if (route in Route.tabs) IconButton(onClick = { open(Route.SETTINGS) }) { Icon(Icons.Outlined.Settings, t("Settings")) }
                 }
             },
             bottomBar = {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     tabs.forEach { tab ->
                         NavigationBarItem(selected = tab.route == activeTab, onClick = { switchTab(tab.route) },
-                            icon = { Icon(tab.icon, null) }, label = { Text(tab.label) },
+                            icon = { Icon(tab.icon, null) }, label = { Text(t(tab.label)) },
                             colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.tertiaryContainer,
                                 selectedIconColor = MaterialTheme.colorScheme.onTertiaryContainer))
                     }
@@ -151,7 +155,7 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
         ) { padding ->
             val body = Modifier.padding(padding).fillMaxSize()
             if (catalog?.isFailure == true) {
-                Column(body.padding(20.dp)) { EmptyState("Scripture could not be opened", "Free some storage space on this phone, then reopen Divine Harmony.") }
+                Column(body.padding(20.dp)) { EmptyState(t("Scripture could not be opened"), t("Free some storage space on this phone, then reopen Divine Harmony.")) }
                 return@Scaffold
             }
             when (route) {
@@ -175,16 +179,18 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
                         Route.MEMORY -> MemoryVerses(prefs, store, editions, dataVersion)
                         Route.NOTES -> NotesScreen(prefs, editions, dataVersion) { ref, ed -> open(Route.SCRIPTURE, ref, ed) }
                         Route.PLANS -> if (edition != null) ReadingPlans(prefs, edition) { ref -> open(Route.SCRIPTURE, ref, edition.id) }
-                        Route.SETTINGS -> SettingsScreen(prefs, edition, languages, themeMode,
+                        Route.SETTINGS -> SettingsScreen(prefs, edition, languages, themeMode, uiChoice,
+                            setUiLanguage = { uiChoice = it; prefs.edit().putString(Ui.PREF, it).apply() },
                             setTheme = { themeMode = it; prefs.edit().putString("theme", it.name).apply() },
                             chooseLanguage = { choosingLanguage = true },
-                            onRestored = { dataVersion++; language = prefs.getString(CONTENT_LANGUAGE, null); themeMode = readThemeMode(prefs) })
+                            onRestored = { dataVersion++; language = prefs.getString(CONTENT_LANGUAGE, null); themeMode = readThemeMode(prefs)
+                                uiChoice = prefs.getString(Ui.PREF, "auto") ?: "auto" })
                     }
                     if (edition == null && route in listOf(Route.STUDY, Route.PLANS)) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
         }
-    }
+    } }
 }
 
 fun readThemeMode(prefs: android.content.SharedPreferences): ThemeMode =

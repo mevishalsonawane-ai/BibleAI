@@ -55,13 +55,13 @@ val topics = listOf(
 fun TopicBrowser(store: ScriptureStore, edition: Edition, read: (Passage, Edition) -> Unit) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     topics.groupBy { it.group }.forEach { (group, list) ->
-        Text(group, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+        Text(t(group), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            list.forEach { t -> AssistChip(onClick = { open = t.name }, label = { Text(t.name) }) }
+            list.forEach { topicItem -> AssistChip(onClick = { open = topicItem.name }, label = { Text(t(topicItem.name)) }) }
         }
     }
     val topic = topics.firstOrNull { it.name == open } ?: return
-    Sheet(topic.name, { open = null }) {
+    Sheet(t(topic.name), { open = null }) {
         topic.refs.forEach { ref ->
             val book = ref.substringBefore(" "); val chapter = ref.substringAfter(" ").substringBefore(":").toInt()
             val rows = scriptureResult(edition.id, ref) { store.chapter(edition, book, chapter).filter { overlaps(it.verse, ref.substringAfter(":")) } }

@@ -50,9 +50,9 @@ fun WorshipDisplay(song: WorshipSong, mode: String, close: () -> Unit) {
                     Text(slides[index],style=readingStyle(song.languageTag,34))
                 }
                 Text("${index+1} / ${slides.size}", color = LocalHarmony.current.lamp)
-                Row { TextButton(onClick=close){Text("Close")}
-                    TextButton(enabled=index>0,onClick={index--}){Text("Previous")}
-                    Button(enabled=index<slides.lastIndex,onClick={index++}){Text("Next")}
+                Row { TextButton(onClick=close){Text(t("Close"))}
+                    TextButton(enabled=index>0,onClick={index--}){Text(t("Previous"))}
+                    Button(enabled=index<slides.lastIndex,onClick={index++}){Text(t("Next"))}
                 }
             }
         }

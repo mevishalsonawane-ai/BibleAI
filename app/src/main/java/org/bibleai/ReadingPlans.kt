@@ -54,12 +54,12 @@ fun ReadingPlans(prefs: SharedPreferences, edition: Edition, open: (String) -> U
     androidx.compose.foundation.lazy.LazyRow(state = chips, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(readingPlans.size) { i ->
             val p = readingPlans[i]
-            FilterChip(p.id == plan.id, { active = p.id; prefs.edit().putString("active-reading-plan", p.id).apply() }, label = { Text(p.short) })
+            FilterChip(p.id == plan.id, { active = p.id; prefs.edit().putString("active-reading-plan", p.id).apply() }, label = { Text(t(p.short)) })
         }
     }
-    Text(plan.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
+    Text(t(plan.title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
     val daysDone = plan.daysDone(done)
-    Text("${plan.detail} · $daysDone of ${plan.days.size} days read", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(t("{0} · {1} of {2} days read", t(plan.detail), daysDone, plan.days.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
     LinearProgressIndicator(progress = { daysDone / plan.days.size.toFloat() }, Modifier.fillMaxWidth().padding(vertical = 12.dp),
         color = LocalHarmony.current.lamp, trackColor = MaterialTheme.colorScheme.surfaceVariant)
     val next = plan.nextDay(done)
@@ -72,19 +72,19 @@ fun ReadingPlans(prefs: SharedPreferences, edition: Edition, open: (String) -> U
         val dayDone = plan.dayDone(index, done)
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment=Alignment.CenterVertically) {
             if (index == next) LampBar() else Spacer(Modifier.width(3.dp))
-            NavRow(dayLabel(day, edition), "Day ${index+1}" + if (day.size > 1) " · ${day.size} chapters" else "",
+            NavRow(dayLabel(day, edition), t("Day {0}", index+1) + if (day.size > 1) t(" · {0} chapters", day.size) else "",
                 modifier = Modifier.weight(1f).padding(start = 8.dp),
                 titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = contentFont(edition.languageTag)),
                 trailing = {
                     Checkbox(checked = dayDone, onCheckedChange = { checked ->
                         done = if (checked) done + day else done - day.toSet()
                         prefs.edit().putStringSet(key, done).apply()
-                    }, modifier = Modifier.semantics { contentDescription = "Day ${index+1} read" })
+                    }, modifier = Modifier.semantics { contentDescription = t("Day {0} read", index+1) })
                 }) { open("${day.first()}:1") }
         }
     }
     if (window.last < plan.days.lastIndex || showAll && plan.days.size > 31) TextButton(onClick = { showAll = !showAll }) {
-        Text(if (showAll) "Show fewer days" else "Show all ${plan.days.size} days")
+        Text(if (showAll) t("Show fewer days") else t("Show all {0} days", plan.days.size))
     }
-    if (next == null) Text("Plan complete. Choose another plan above.", modifier = Modifier.padding(top = 12.dp))
+    if (next == null) Text(t("Plan complete. Choose another plan above."), modifier = Modifier.padding(top = 12.dp))
 }
