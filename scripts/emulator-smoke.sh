@@ -52,9 +52,9 @@ prefs() { # $1 language, $2 theme, $3 extra preference XML
   adb shell am force-stop $pkg
   adb shell run-as $pkg sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/p.xml shared_prefs/bible_preferences.xml'"
 }
-shot() { # $1 name, $2 route, $3 optional panel to show
+shot() { # $1 name, $2 route, $3 optional panel to show, $4 optional reference or song id
   adb shell am force-stop $pkg
-  adb shell am start -W -n $pkg/.MainActivity --es open "$2" --es show "${3:-none}" >/dev/null
+  adb shell am start -W -n $pkg/.MainActivity --es open "$2" --es show "${3:-none}" ${4:+--es reading "'$4'"} >/dev/null
   sleep 6
   adb exec-out screencap -p > "$out/$1.png"
 }
@@ -101,9 +101,16 @@ prefs en LIGHT "<string name=\"recent-searches\">shepherd"$'\n'"love one another
 <boolean name=\"reminders\" value=\"true\" /><boolean name=\"reminder-plan\" value=\"true\" />"
 shot en-bible-recent-searches bible Search
 shot en-settings-reminders settings
+# Memory verse games (cycle 3): fill in the missing words, and put the words in order.
+shot en-memory-fill memory fill
+shot en-memory-order memory order
+# Presenting a song: larger text and slide controls; and the lyric mode chosen in Marathi.
+shot en-present lyrics present 'Amazing Grace'
 prefs hi LIGHT '<string name="second-edition">engwebp</string>';  shot hi-today today; shot hi-bible bible
 shot hi-verse-card today card
 prefs mr LIGHT;  shot mr-today today; shot mr-church church; shot mr-settings settings; shot mr-study study
+shot mr-lyrics lyrics none 'तुझी स्तुती'
+shot mr-memory-order memory order
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
 prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; shot en-church-groups-dark church
 if church; then

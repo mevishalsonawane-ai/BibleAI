@@ -172,11 +172,11 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
                         Route.SONGS -> SongsScreen(prefs, songCatalog, languages, edition?.languageTag ?: "en",
                             onCatalogChanged = { songCatalog = readSongLibrary(prefs) }) { id -> open(Route.LYRICS, id) }
                         Route.LYRICS -> LyricsScreen(prefs, songCatalog, selected, languages,
-                            onCatalogChanged = { songCatalog = readSongLibrary(prefs) }, onDeleted = ::back)
+                            onCatalogChanged = { songCatalog = readSongLibrary(prefs) }, onDeleted = ::back, show = launch.show)
                         Route.STUDY -> if (edition != null) StudyScreen(store, edition, editions) { p, ed -> open(Route.SCRIPTURE, p.key, ed.id) }
                         Route.CHURCH -> ChurchScreen(prefs, songCatalog, store, edition, editions) { target, key, ed -> open(target, key, ed) }
                         Route.PRAYER -> PrayerJournal(prefs, dataVersion)
-                        Route.MEMORY -> MemoryVerses(prefs, store, editions, dataVersion)
+                        Route.MEMORY -> MemoryVerses(prefs, store, editions, dataVersion, launch.show)
                         Route.NOTES -> NotesScreen(prefs, editions, dataVersion) { ref, ed -> open(Route.SCRIPTURE, ref, ed) }
                         Route.PLANS -> if (edition != null) ReadingPlans(prefs, edition, dataVersion) { ref -> open(Route.SCRIPTURE, ref, edition.id) }
                         Route.SETTINGS -> SettingsScreen(prefs, edition, languages, themeMode, uiChoice,

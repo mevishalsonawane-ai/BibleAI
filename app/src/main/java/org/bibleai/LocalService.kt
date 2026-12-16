@@ -44,9 +44,16 @@ fun appendReading(prefs: SharedPreferences, edition: Edition, verse: Passage) {
     prefs.edit().putString("service-draft", encode(items + reading)).apply()
 }
 
+/** True when the service being planned already lists this song. */
+fun songInService(items: List<ServiceItem>, id: String) = items.any { it.target == "Lyrics" && it.key == id }
+
+fun songInDraft(prefs: SharedPreferences, id: String): Boolean =
+    songInService(runCatching { loadItems(prefs, "service-draft") }.getOrNull() ?: startingService, id)
+
 fun addSongToDraft(prefs: SharedPreferences, song: WorshipSong) {
     val title = song.title
     val items = loadItems(prefs, "service-draft") ?: startingService
+    if (songInService(items, song.id)) return // a second tap on a revisited song must not list it twice
     prefs.edit().putString("service-draft", encode(items + ServiceItem(title, target = "Lyrics", key = song.id))).apply()
 }
 

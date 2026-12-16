@@ -58,7 +58,7 @@ fun addMemoryCard(prefs: SharedPreferences, edition: String, ref: String) {
 }
 
 @Composable
-fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List<Edition>, dataVersion: Int) {
+fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List<Edition>, dataVersion: Int, show: String = "") {
     val today = LocalDate.now().toEpochDay()
     var cards by remember(dataVersion) { mutableStateOf(decodeCards(prefs.getString(MEMORY, null))) }
     fun save(next: List<MemoryCard>) { cards = next; prefs.edit().putString(MEMORY, encodeCards(next)).apply() }
@@ -66,6 +66,7 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
     // A verse whose Bible is no longer installed must not block the rest of the queue.
     val due = reviewable(dueCards(cards, today), byId.keys)
     var revealed by rememberSaveable { mutableIntStateOf(0) } // 0 hidden, 1 first letters, 2 full text
+    var game by rememberSaveable { mutableIntStateOf(when (show) { "fill" -> 1; "order" -> 2; else -> 0 }) } // 0 recall, 1 fill in, 2 word order
 
     if (cards.isEmpty()) {
         EmptyState(t("No memory verses yet"), t("In the Bible, tap a verse and choose Learn by heart. Divine Harmony brings it back for review just before you would forget it."))
@@ -80,21 +81,29 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
         val book = card.ref.substringBefore(" "); val chapter = card.ref.substringAfter(" ").substringBefore(":").toIntOrNull() ?: 1
         val verse = scriptureResult(ed.id, card.ref) { store.chapter(ed, book, chapter).filter { overlaps(it.verse, card.ref.substringAfter(":")) } }
         val text = verse?.getOrNull()?.joinToString(" ") { it.text }.orEmpty()
-        Surface(color = LocalHarmony.current.hero, contentColor = LocalHarmony.current.onHero, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.height(IntrinsicSize.Min).padding(22.dp)) {
-                LampBar(width = 4.dp)
-                Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("${ed.books[book]?.first} ${card.ref.substringAfter(" ")}", style = MaterialTheme.typography.headlineSmall,
-                        fontFamily = contentFont(ed.languageTag), color = LocalHarmony.current.lamp)
-                    Text(when (revealed) { 0 -> t("Say the verse from memory."); 1 -> firstLetters(text); else -> text },
-                        style = if (revealed == 0) MaterialTheme.typography.bodyLarge else readingStyle(ed.languageTag, 20))
-                }
+        val heading = "${ed.books[book]?.first} ${card.ref.substringAfter(" ")}"
+        // Practice: say it from memory, fill in missing words, or put the words in order.
+        Segments(listOf(t("Recall"), t("Fill in"), t("Word order")), game, Modifier.padding(bottom = 12.dp)) { game = it }
+        val knew: () -> Unit = { save(cards.map { if (it == card) review(it, true, today) else it }); revealed = 0 }
+        val missed: () -> Unit = { save(cards.map { if (it == card) review(it, false, today) else it }); revealed = 0 }
+        val decide: @Composable () -> Unit = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                Button(onClick = knew) { Text(t("I knew it")) }
+                TextButton(onClick = missed) { Text(t("Not yet")) }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
-            if (revealed < 2) OutlinedButton(onClick = { revealed++ }) { Text(if (revealed == 0) t("Give me a hint") else t("Show the verse")) }
-            Button(onClick = { save(cards.map { if (it == card) review(it, true, today) else it }); revealed = 0 }) { Text(t("I knew it")) }
-            if (revealed > 0) TextButton(onClick = { save(cards.map { if (it == card) review(it, false, today) else it }); revealed = 0 }) { Text(t("Not yet")) }
+        val seed = card.ref.hashCode() * 31 + card.reviews
+        when {
+            game == 1 && text.isNotBlank() -> ClozeGame(text, ed.languageTag, seed, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
+            game == 2 && text.isNotBlank() -> WordOrderGame(text, ed.languageTag, seed, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
+            else -> {
+                MemoryHero(heading, when (revealed) { 0 -> t("Say the verse from memory."); 1 -> firstLetters(text); else -> text }, ed.languageTag, revealed > 0)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
+                    if (revealed < 2) OutlinedButton(onClick = { revealed++ }) { Text(if (revealed == 0) t("Give me a hint") else t("Show the verse")) }
+                    Button(onClick = knew) { Text(t("I knew it")) }
+                    if (revealed > 0) TextButton(onClick = missed) { Text(t("Not yet")) }
+                }
+            }
         }
     } else EmptyState(t("All reviewed for today"), t("Come back tomorrow. Verses return just before you are likely to forget them."))
 
@@ -106,5 +115,19 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
                 (if (c.due <= today) t("due today") else if (c.due - today == 1L) t("next tomorrow") else t("next in {0} days", c.due - today)),
             titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = contentFont(e?.languageTag)),
             trailing = { TextButton(onClick = { save(cards - c) }) { Text(t("Remove")) } }) {}
+    }
+}
+
+/** The verse card: reference in lamp brass, then the prompt or the verse. */
+@Composable
+private fun MemoryHero(heading: String, body: String, languageTag: String, scripture: Boolean) {
+    Surface(color = LocalHarmony.current.hero, contentColor = LocalHarmony.current.onHero, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.height(IntrinsicSize.Min).padding(22.dp)) {
+            LampBar(width = 4.dp)
+            Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(heading, style = MaterialTheme.typography.headlineSmall, fontFamily = contentFont(languageTag), color = LocalHarmony.current.lamp)
+                Text(body, style = if (scripture) readingStyle(languageTag, 20) else MaterialTheme.typography.bodyLarge)
+            }
+        }
     }
 }

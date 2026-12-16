@@ -65,21 +65,25 @@ fun SongsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, lan
     }
 }
 
+/** The lyric display modes, as stored in preferences ("lyrics"). Labels are translated separately. */
+val lyricModes = listOf("Original", "Roman", "Both")
+
 @Composable
 fun LyricsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, id: String, languages: List<Edition>,
-                 onCatalogChanged: () -> Unit, onDeleted: () -> Unit) {
+                 onCatalogChanged: () -> Unit, onDeleted: () -> Unit, show: String = "") {
     val song = catalog[id] ?: catalog.values.firstOrNull { it.title == id }
     if (song == null) { EmptyState(t("This song is no longer in your library"), t("It may have been deleted on this phone.")); return }
-    var mode by rememberSaveable { mutableStateOf(prefs.getString("lyrics", "Both")?.takeIf { it in listOf("Original", "Roman", "Both") } ?: "Both") }
-    var presenting by rememberSaveable(song.id) { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf(prefs.getString("lyrics", "Both")?.takeIf { it in lyricModes } ?: "Both") }
+    var presenting by rememberSaveable(song.id) { mutableStateOf(show == "present") }
     var editing by rememberSaveable(song.id) { mutableStateOf(false) }
     var confirmDelete by rememberSaveable(song.id) { mutableStateOf(false) }
-    var added by remember(song.id) { mutableStateOf(false) }
+    var added by remember(song.id) { mutableStateOf(songInDraft(prefs, song.id)) }
 
     Text(song.title, style = MaterialTheme.typography.headlineMedium, fontFamily = contentFont(song.languageTag))
     if (song.credit.isNotBlank()) Text(song.credit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (song.roman != null) Segments(listOf(t("Original"), t("Roman"), t("Both")), listOf(t("Original"), t("Roman"), t("Both")).indexOf(mode),
-        Modifier.padding(top = 16.dp)) { i -> mode = listOf("Original", "Roman", "Both")[i]; prefs.edit().putString("lyrics", mode).apply() }
+    // mode holds the English key; compare against the keys, not the translated labels.
+    if (song.roman != null) Segments(listOf(t("Original"), t("Roman"), t("Both")), lyricModes.indexOf(mode),
+        Modifier.padding(top = 16.dp)) { i -> mode = lyricModes[i]; prefs.edit().putString("lyrics", mode).apply() }
     Text(song.lyrics(mode), style = readingStyle(if (mode == "Roman" && song.roman != null) "en" else song.languageTag, 20),
         modifier = Modifier.padding(vertical = 20.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -90,7 +94,7 @@ fun LyricsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, id
         TextButton(onClick = { editing = true }) { Text(t("Edit")) }
         TextButton(onClick = { confirmDelete = true }) { Text(t("Delete")) }
     }
-    if (presenting) WorshipDisplay(song, mode) { presenting = false }
+    if (presenting) WorshipDisplay(prefs, song, mode) { presenting = false }
     if (editing) PersonalSongEditor(song, catalog, languages, song.languageTag, { editing = false }) { updated ->
         savePersonalSong(prefs, updated); editing = false; onCatalogChanged()
     }

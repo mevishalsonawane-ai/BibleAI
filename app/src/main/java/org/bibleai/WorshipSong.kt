@@ -19,17 +19,23 @@ data class WorshipSong(val title: String, val alias: String, val original: Strin
         }
     }
     fun matches(query: String): Boolean {
+        if (query.isBlank()) return true
         val normalized = normalizeSongQuery(query)
         return listOfNotNull(title, alias, original, roman).any { normalizeSongQuery(it).contains(normalized) }
     }
 }
 
+// Compiled once: song search runs on every keystroke across every song's lyrics.
+private val latinRun = Regex("\\p{IsLatin}+")
+private val marks = Regex("\\p{M}+")
+private val separators = Regex("[^\\p{L}\\p{M}\\p{N}]+")
+
 fun normalizeSongQuery(input: String): String {
     // Remove Latin transliteration accents while retaining Indic vowel marks.
     val lower = input.lowercase(Locale.ROOT)
-    return Regex("\\p{IsLatin}+").replace(lower) {
-        Normalizer.normalize(it.value, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-    }.replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ").trim()
+    return latinRun.replace(lower) {
+        Normalizer.normalize(it.value, Normalizer.Form.NFD).replace(marks, "")
+    }.replace(separators, " ").trim()
 }
 
 private val originalLanguageSongs = listOf(

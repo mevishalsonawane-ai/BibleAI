@@ -1,15 +1,33 @@
 package org.bibleai
 
+import android.content.SharedPreferences
+import android.view.KeyEvent as AndroidKey
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -32,27 +50,89 @@ fun worshipSlides(song: WorshipSong, mode: String): List<String> {
     return slides
 }
 
+const val PRESENT_SIZE = "present-size"
+const val PRESENT_SIZE_DEFAULT = 34
+private const val PRESENT_SIZE_MIN = 22
+private const val PRESENT_SIZE_MAX = 58
+
+/** One step larger (+1) or smaller (-1) lyric text on the presentation screen, within readable limits. */
+fun presentTextSize(current: Int, step: Int): Int = (current + step * 4).coerceIn(PRESENT_SIZE_MIN, PRESENT_SIZE_MAX)
+
+/** The slide after moving [step] from [index], kept inside the song. */
+fun nextSlide(index: Int, step: Int, count: Int): Int = (index + step).coerceIn(0, (count - 1).coerceAtLeast(0))
+
+/**
+ * Presentation clickers and keyboards: Page Down, right arrow, space and "next track" move forward;
+ * Page Up, left arrow and "previous track" move back. Other keys are left alone (0).
+ */
+fun slideStepForKey(keyCode: Int): Int = when (keyCode) {
+    AndroidKey.KEYCODE_PAGE_DOWN, AndroidKey.KEYCODE_DPAD_RIGHT, AndroidKey.KEYCODE_SPACE, AndroidKey.KEYCODE_MEDIA_NEXT -> 1
+    AndroidKey.KEYCODE_PAGE_UP, AndroidKey.KEYCODE_DPAD_LEFT, AndroidKey.KEYCODE_MEDIA_PREVIOUS -> -1
+    else -> 0
+}
+
 @Composable
-fun WorshipDisplay(song: WorshipSong, mode: String, close: () -> Unit) {
-    val slides = remember(song,mode) { worshipSlides(song,mode) }
-    var index by rememberSaveable(song.title,mode) { mutableIntStateOf(0) }
-    Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+fun WorshipDisplay(prefs: SharedPreferences, song: WorshipSong, mode: String, close: () -> Unit) {
+    val slides = remember(song, mode) { worshipSlides(song, mode).ifEmpty { listOf(song.title) } }
+    var saved by rememberSaveable(song.id, mode) { mutableIntStateOf(0) }
+    // The song may have been edited since the index was saved; never read past its last slide.
+    val index = saved.coerceIn(0, slides.lastIndex)
+    // Reads the saved state when called, so gesture handlers that outlive a recomposition still move from the current slide.
+    fun go(step: Int) { saved = nextSlide(saved.coerceIn(0, slides.lastIndex), step, slides.size) }
+    var textSize by remember { mutableIntStateOf(prefs.getInt(PRESENT_SIZE, PRESENT_SIZE_DEFAULT).coerceIn(PRESENT_SIZE_MIN, PRESENT_SIZE_MAX)) }
+    fun resize(step: Int) { textSize = presentTextSize(textSize, step); prefs.edit().putInt(PRESENT_SIZE, textSize).apply() }
+    val focus = remember { FocusRequester() }
+    val swipeDistance = with(LocalDensity.current) { 72.dp.toPx() }
+
+    Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val view = LocalView.current
         DisposableEffect(view) {
             val previous = view.keepScreenOn
             view.keepScreenOn = true
             onDispose { view.keepScreenOn = previous }
         }
-        Surface(Modifier.fillMaxSize(), color = LocalHarmony.current.hero, contentColor = LocalHarmony.current.onHero) {
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        Surface(Modifier.fillMaxSize().focusRequester(focus).focusable()
+            .onPreviewKeyEvent { e ->
+                val step = slideStepForKey(e.key.nativeKeyCode)
+                if (step != 0 && e.type == KeyEventType.KeyDown) go(step)
+                step != 0
+            },
+            color = LocalHarmony.current.hero, contentColor = LocalHarmony.current.onHero) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
-                Text(song.title,style=MaterialTheme.typography.titleMedium)
-                Column(Modifier.weight(1f).verticalScroll(key(index){rememberScrollState()}),verticalArrangement=Arrangement.Center) {
-                    Text(slides[index],style=readingStyle(song.languageTag,34))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(song.title, style = MaterialTheme.typography.titleMedium, fontFamily = contentFont(song.languageTag), modifier = Modifier.weight(1f))
+                    val tint = LocalHarmony.current.onHero
+                    TextButton(enabled = textSize > PRESENT_SIZE_MIN, onClick = { resize(-1) },
+                        modifier = Modifier.semantics { contentDescription = t("Smaller text") },
+                        colors = ButtonDefaults.textButtonColors(contentColor = tint)) { Text("A−", style = MaterialTheme.typography.titleSmall) }
+                    TextButton(enabled = textSize < PRESENT_SIZE_MAX, onClick = { resize(1) },
+                        modifier = Modifier.semantics { contentDescription = t("Larger text") },
+                        colors = ButtonDefaults.textButtonColors(contentColor = tint)) { Text("A+", style = MaterialTheme.typography.titleLarge) }
                 }
-                Text("${index+1} / ${slides.size}", color = LocalHarmony.current.lamp)
-                Row { TextButton(onClick=close){Text(t("Close"))}
-                    TextButton(enabled=index>0,onClick={index--}){Text(t("Previous"))}
-                    Button(enabled=index<slides.lastIndex,onClick={index++}){Text(t("Next"))}
+                // Tap the right side (or swipe left) for the next slide, the left side (or swipe right) for the previous one.
+                var drag by remember { mutableFloatStateOf(0f) }
+                Column(Modifier.weight(1f).fillMaxWidth()
+                    .pointerInput(slides) {
+                        detectTapGestures { at -> go(if (at.x > size.width / 2f) 1 else -1) }
+                    }
+                    .pointerInput(slides) {
+                        detectHorizontalDragGestures(onDragEnd = {
+                            val step = swipeStep(drag, swipeDistance); drag = 0f
+                            if (step != 0) go(step)
+                        }, onDragCancel = { drag = 0f }) { change, amount -> change.consume(); drag += amount }
+                    }
+                    .verticalScroll(key(index) { rememberScrollState() }), verticalArrangement = Arrangement.Center) {
+                    Text(slides[index], style = readingStyle(song.languageTag, textSize), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                Text("${index + 1} / ${slides.size}", color = LocalHarmony.current.lamp)
+                if (index == 0 && slides.size > 1) Text(t("Tap the right side or swipe for the next slide."),
+                    style = MaterialTheme.typography.bodySmall, color = LocalHarmony.current.onHero.copy(alpha = 0.75f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = close) { Text(t("Close")) }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(enabled = index > 0, onClick = { go(-1) }) { Text(t("Previous")) }
+                    Button(enabled = index < slides.lastIndex, onClick = { go(1) }) { Text(t("Next")) }
                 }
             }
         }

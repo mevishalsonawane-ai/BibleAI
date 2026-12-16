@@ -40,28 +40,43 @@ fun migratePersonalSongs(legacy: String?, current: String?, newId: () -> String)
 fun readSongLibrary(prefs: SharedPreferences): Map<String,WorshipSong> {
     migratePersonalSongs(prefs.getString(LEGACY_SONGS, null), prefs.getString(PERSONAL_SONGS, null)) { UUID.randomUUID().toString() }
         ?.let { prefs.edit().putString(PERSONAL_SONGS, it).remove(LEGACY_SONGS).apply() }
-    val entries = JSONObject(prefs.getString(PERSONAL_SONGS,"{}") ?: "{}")
-    val catalog = songs + entries.keys().asSequence().associateWith { id -> songFrom(id, entries.getJSONObject(id)) }
+    val catalog = songs + parsePersonalSongs(prefs.getString(PERSONAL_SONGS, null))
     val favorites = prefs.getStringSet("favorite-songs", emptySet()).orEmpty()
     val repaired = repairFavorites(favorites, catalog)
     if (repaired != favorites) prefs.edit().putStringSet("favorite-songs", repaired).apply()
     return catalog
 }
 
+/**
+ * The reader's own songs. A damaged entry (for example from a hand-edited or partly restored copy) is
+ * skipped instead of stopping the app from opening; the other songs still load.
+ */
+fun parsePersonalSongs(json: String?): Map<String, WorshipSong> {
+    val entries = try { JSONObject(json ?: "{}") } catch (_: org.json.JSONException) { return emptyMap() }
+    return entries.keys().asSequence().mapNotNull { id ->
+        try { id to songFrom(id, entries.getJSONObject(id)) }
+        catch (_: org.json.JSONException) { null }
+        catch (_: IllegalArgumentException) { null }
+    }.toMap()
+}
+
 /** Saved songs used to be stored by title; point each title at the song's id, and drop songs that no longer exist. */
 fun repairFavorites(favorites: Set<String>, catalog: Map<String, WorshipSong>): Set<String> =
     favorites.mapNotNull { key -> if (key in catalog) key else catalog.values.firstOrNull { it.title == key }?.id }.toSet()
 
+private fun personalEntries(prefs: SharedPreferences): JSONObject =
+    try { JSONObject(prefs.getString(PERSONAL_SONGS, "{}") ?: "{}") } catch (_: org.json.JSONException) { JSONObject() }
+
 fun savePersonalSong(prefs: SharedPreferences, song: WorshipSong): WorshipSong {
     val saved = if (song.personal) song else song.copy(id = PERSONAL_PREFIX + UUID.randomUUID())
-    val entries = JSONObject(prefs.getString(PERSONAL_SONGS,"{}") ?: "{}")
+    val entries = personalEntries(prefs)
     entries.put(saved.id, songJson(saved))
     prefs.edit().putString(PERSONAL_SONGS,entries.toString()).apply()
     return saved
 }
 
 fun deletePersonalSong(prefs: SharedPreferences, id: String) {
-    val entries = JSONObject(prefs.getString(PERSONAL_SONGS,"{}") ?: "{}")
+    val entries = personalEntries(prefs)
     entries.remove(id)
     prefs.edit().putString(PERSONAL_SONGS, entries.toString()).apply()
 }
