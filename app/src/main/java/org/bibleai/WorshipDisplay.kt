@@ -29,6 +29,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
+import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.compose.ui.window.DialogProperties
 
 fun worshipSlides(song: WorshipSong, mode: String): List<String> {
@@ -84,10 +87,15 @@ fun WorshipDisplay(prefs: SharedPreferences, song: WorshipSong, mode: String, cl
     val focus = remember { FocusRequester() }
     val swipeDistance = with(LocalDensity.current) { 72.dp.toPx() }
 
-    // Edge to edge: the dialog covers the whole screen and the content keeps clear of the system bars itself.
-    // (With the default, the window sat below the status bar at full height, so the buttons fell off the bottom.)
     Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
+        // Make the dialog window cover the whole screen (not just from below the status bar at full height),
+        // so the buttons at the bottom stay visible; safeDrawingPadding keeps the content clear of the bars.
+        val window = (view.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            window?.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+        }
         DisposableEffect(view) {
             val previous = view.keepScreenOn
             view.keepScreenOn = true
