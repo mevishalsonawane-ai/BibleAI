@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.DateFormat
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Date
 import java.util.UUID
 
@@ -40,6 +42,10 @@ fun decodePrayers(json: String?): List<Prayer> {
     }
 }
 
+/** True when [lastPrayed] falls on the same calendar day as [now] in [zone], so the button resets each morning. */
+fun prayedToday(lastPrayed: Long?, now: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean =
+    lastPrayed != null && Instant.ofEpochMilli(lastPrayed).atZone(zone).toLocalDate() == Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+
 /** Open requests first (least recently prayed for at the top), then answered ones, newest first. */
 fun prayerOrder(list: List<Prayer>): List<Prayer> =
     list.filter { !it.isAnswered }.sortedWith(compareBy<Prayer> { it.lastPrayed ?: 0L }.thenBy { it.created }) +
@@ -58,9 +64,8 @@ fun PrayerJournal(prefs: SharedPreferences, dataVersion: Int) {
         if (tab == 0) t("Write down what you are praying about, and for whom. Mark a request answered when it is, and keep a record of God’s faithfulness.")
         else t("When you mark a prayer answered it moves here, with a note on how it was answered."))
     val now = System.currentTimeMillis()
-    val day = 86_400_000L
     shown.forEach { p ->
-        val prayedToday = p.lastPrayed != null && now - p.lastPrayed < day
+        val prayedToday = prayedToday(p.lastPrayed, now)
         NavRow(p.title, listOfNotNull(p.forWhom.takeIf { it.isNotBlank() }?.let { t("For {0}", it) },
             if (p.isAnswered) t("Answered {0}", DateFormat.getDateInstance(DateFormat.MEDIUM, Ui.locale).format(Date(p.answered!!)))
             else if (p.prayedCount > 0) if (p.prayedCount == 1) t("Prayed once") else t("Prayed {0} times", p.prayedCount) else t("Added {0}", DateFormat.getDateInstance(DateFormat.MEDIUM, Ui.locale).format(Date(p.created)))
@@ -99,7 +104,15 @@ fun PrayerJournal(prefs: SharedPreferences, dataVersion: Int) {
                     save(prayers.map { if (it.id == id) it.copy(answered = null) else it }); editing = null
                 }) { Text(t("Pray again")) }
             }
-            if (existing != null) TextButton(onClick = { save(prayers.filter { it.id != id }); editing = null }) { Text(t("Delete")) }
+            // Deleting asks once more: a prayer and its answer note cannot be brought back.
+            var confirming by remember(id) { mutableStateOf(false) }
+            if (existing != null && !confirming) TextButton(onClick = { confirming = true }) { Text(t("Delete")) }
+            if (existing != null && confirming) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(t("Delete this prayer?"), modifier = Modifier.weight(1f))
+                TextButton(onClick = { confirming = false }) { Text(t("Cancel")) }
+                TextButton(onClick = { save(prayers.filter { it.id != id }); editing = null },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(t("Delete")) }
+            }
         }
     }
 }

@@ -11,12 +11,19 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.util.Locale
@@ -27,6 +34,11 @@ const val DAILY_LINK = "org.bibleai.DAILY_READING"
 
 fun dailyReference(epochDay: Long): String =
     dailyVerses[Math.floorMod(epochDay, dailyVerses.size.toLong()).toInt()]
+
+const val REMINDER_PLAN = "reminder-plan"
+
+/** The line added to the daily notification, e.g. "Walk through Mark · Day 3: Mark 3". */
+fun planReminderLine(planTitle: String, dayNumber: Int, reading: String) = t("{0} · Day {1}: {2}", planTitle, dayNumber, reading)
 
 fun nextReminder(now: ZonedDateTime, minutes: Int): ZonedDateTime {
     val time = LocalTime.ofSecondOfDay(minutes.coerceIn(0, 1439) * 60L)
@@ -69,12 +81,24 @@ class DailyReminderReceiver : BroadcastReceiver() {
                 val open = Intent(context, MainActivity::class.java).setAction(DAILY_LINK)
                     .putExtra("reading", ref).putExtra("edition", edition.id)
                 val content = PendingIntent.getActivity(context, 13, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                val notification = Notification.Builder(context, channel)
+                // Optionally add the next day of the reader's plan, with a button that opens it.
+                val planId = prefs.getString(ACTIVE_PLAN, "peace")
+                val plan = if (!prefs.getBoolean(REMINDER_PLAN, false)) null
+                    else nextPlanReading(planId, prefs.getStringSet(planProgressKey(planId.orEmpty()), emptySet()).orEmpty())
+                val planLine = plan?.let { (p, day) -> planReminderLine(t(p.title), day + 1, dayLabel(p.days[day], edition)) }
+                val builder = Notification.Builder(context, channel)
                     .setSmallIcon(android.R.drawable.ic_menu_today)
                     .setContentTitle("${edition.books.getValue(book).first} $chapter:${row.verse}")
-                    .setContentText(row.text).setStyle(Notification.BigTextStyle().bigText(row.text))
-                    .setAutoCancel(true).setContentIntent(content).build()
-                manager.notify(12, notification)
+                    .setContentText(row.text).setStyle(Notification.BigTextStyle().bigText(listOfNotNull(row.text, planLine).joinToString("\n\n")))
+                    .setAutoCancel(true).setContentIntent(content)
+                if (plan != null) {
+                    val reading = Intent(context, MainActivity::class.java).setAction(DAILY_LINK)
+                        .putExtra("reading", plan.first.days[plan.second].first() + ":1").putExtra("edition", edition.id)
+                    val action = PendingIntent.getActivity(context, 14, reading, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    builder.addAction(Notification.Action.Builder(Icon.createWithResource(context, android.R.drawable.ic_menu_agenda),
+                        t("Read today’s plan"), action).build())
+                }
+                manager.notify(12, builder.build())
             } catch (e: Exception) {
                 android.util.Log.w("DailyReading", t("Daily reading unavailable"), e)
             } finally { pending.finish() }
@@ -99,15 +123,18 @@ fun ReminderSettings() {
         denied = !granted
         enable(granted)
     }
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-    Text(t("Send me a verse each day, in my Bible language"), modifier = androidx.compose.ui.Modifier.weight(1f))
-    Switch(checked = enabled, onCheckedChange = {
-        if (it && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+    fun toggleDaily(on: Boolean) {
+        if (on && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else { denied = false; enable(it) }
-    })
+        else { denied = false; enable(on) }
     }
+    // Each row toggles as a whole, so TalkBack reads the label with the switch and the target is the full row.
+    SwitchRow(t("Send me a verse each day, in my Bible language"), null, enabled, onChange = { toggleDaily(it) })
     if (denied) Text(t("Allow notifications in Android settings to receive reminders."))
+    var withPlan by remember { mutableStateOf(prefs.getBoolean(REMINDER_PLAN, false)) }
+    SwitchRow(t("Include my reading plan"), t("Adds the next day of your reading plan, with a button to open it."), withPlan && enabled, enabled) {
+        withPlan = it; prefs.edit().putBoolean(REMINDER_PLAN, it).apply()
+    }
     OutlinedButton(onClick = {
         TimePickerDialog(context, { _, h, m ->
             minutes = h * 60 + m
@@ -115,4 +142,17 @@ fun ReminderSettings() {
             scheduleReminder(context)
         }, minutes / 60, minutes % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
     }) { Text(String.format(Locale.getDefault(), t("At %02d:%02d"), minutes / 60, minutes % 60)) }
+}
+
+@Composable
+private fun SwitchRow(title: String, detail: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+        .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
 }

@@ -32,6 +32,15 @@ val readingPlans = listOf(
     ReadingPlan("year", "The whole Bible in a year", spread(chaptersOf(protestantCanon), 365), "Whole Bible", "About 3 chapters a day"),
 )
 
+const val ACTIVE_PLAN = "active-reading-plan"
+fun planProgressKey(planId: String) = "plan-completed-$planId"
+
+/** The plan and the index of the day to read next, or null when the plan is unknown or already finished. */
+fun nextPlanReading(planId: String?, done: Set<String>): Pair<ReadingPlan, Int>? {
+    val plan = readingPlans.firstOrNull { it.id == planId } ?: return null
+    return plan.nextDay(done)?.let { plan to it }
+}
+
 fun dayLabel(day: List<String>, edition: Edition): String {
     val first = day.first(); val last = day.last()
     val book = first.substringBefore(" ")
@@ -44,17 +53,18 @@ fun dayLabel(day: List<String>, edition: Edition): String {
 }
 
 @Composable
-fun ReadingPlans(prefs: SharedPreferences, edition: Edition, open: (String) -> Unit) {
-    var active by rememberSaveable { mutableStateOf(prefs.getString("active-reading-plan","peace")) }
+fun ReadingPlans(prefs: SharedPreferences, edition: Edition, dataVersion: Int = 0, open: (String) -> Unit) {
+    var active by rememberSaveable(dataVersion) { mutableStateOf(prefs.getString(ACTIVE_PLAN, "peace")) }
     val plan = readingPlans.firstOrNull { it.id == active } ?: readingPlans.first()
-    val key = "plan-completed-" + plan.id
-    var done by remember(key) { mutableStateOf(prefs.getStringSet(key, emptySet()).orEmpty().intersect(plan.chapters.toSet())) }
+    val key = planProgressKey(plan.id)
+    // Keyed on dataVersion too, so restoring a copy shows the restored progress.
+    var done by remember(key, dataVersion) { mutableStateOf(prefs.getStringSet(key, emptySet()).orEmpty().intersect(plan.chapters.toSet())) }
     var showAll by rememberSaveable(plan.id) { mutableStateOf(false) }
     val chips = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (readingPlans.indexOf(plan) - 1).coerceAtLeast(0))
     androidx.compose.foundation.lazy.LazyRow(state = chips, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(readingPlans.size) { i ->
             val p = readingPlans[i]
-            FilterChip(p.id == plan.id, { active = p.id; prefs.edit().putString("active-reading-plan", p.id).apply() }, label = { Text(t(p.short)) })
+            FilterChip(p.id == plan.id, { active = p.id; prefs.edit().putString(ACTIVE_PLAN, p.id).apply() }, label = { Text(t(p.short)) })
         }
     }
     Text(t(plan.title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))

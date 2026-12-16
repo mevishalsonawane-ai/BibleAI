@@ -506,4 +506,10 @@ internal val hindi: Map<String, String> = mapOf(
     "This Bible could not be searched." to "इस बाइबल में खोज नहीं हो सकी।",
     "Scripture could not be opened" to "पवित्रशास्त्र खोला नहीं जा सका",
     "Free some storage space on this phone, then reopen Divine Harmony." to "इस फ़ोन में कुछ जगह खाली करें, फिर Divine Harmony दोबारा खोलें।",
+    "Recent searches" to "हाल की खोजें",
+    "Read today’s plan" to "आज की योजना पढ़ें",
+    "{0} · Day {1}: {2}" to "{0} · दिन {1}: {2}",
+    "Include my reading plan" to "मेरी पठन योजना भी शामिल करें",
+    "Adds the next day of your reading plan, with a button to open it." to "आपकी पठन योजना का अगला दिन, उसे खोलने के बटन के साथ, जोड़ता है।",
+    "Delete this prayer?" to "यह प्रार्थना हटाएँ?",
 )

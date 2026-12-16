@@ -26,6 +26,9 @@ fun review(card: MemoryCard, knewIt: Boolean, today: Long): MemoryCard {
     return card.copy(box = box, due = today + intervals[box - 1], reviews = card.reviews + 1)
 }
 
+/** Due cards whose Bible is installed, in review order. */
+fun reviewable(due: List<MemoryCard>, installed: Set<String>) = due.filter { it.edition in installed }
+
 fun dueCards(cards: List<MemoryCard>, today: Long) = cards.filter { it.due <= today }.sortedWith(compareBy({ it.due }, { it.box }))
 
 /** "For God so loved" → "F___ G__ s_ l____": a hint that keeps the shape of every word. */
@@ -60,7 +63,8 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
     var cards by remember(dataVersion) { mutableStateOf(decodeCards(prefs.getString(MEMORY, null))) }
     fun save(next: List<MemoryCard>) { cards = next; prefs.edit().putString(MEMORY, encodeCards(next)).apply() }
     val byId = editions.associateBy { it.id }
-    val due = dueCards(cards, today)
+    // A verse whose Bible is no longer installed must not block the rest of the queue.
+    val due = reviewable(dueCards(cards, today), byId.keys)
     var revealed by rememberSaveable { mutableIntStateOf(0) } // 0 hidden, 1 first letters, 2 full text
 
     if (cards.isEmpty()) {
@@ -73,7 +77,7 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
     val card = due.firstOrNull()
     val ed = card?.let { byId[it.edition] }
     if (card != null && ed != null) {
-        val book = card.ref.substringBefore(" "); val chapter = card.ref.substringAfter(" ").substringBefore(":").toInt()
+        val book = card.ref.substringBefore(" "); val chapter = card.ref.substringAfter(" ").substringBefore(":").toIntOrNull() ?: 1
         val verse = scriptureResult(ed.id, card.ref) { store.chapter(ed, book, chapter).filter { overlaps(it.verse, card.ref.substringAfter(":")) } }
         val text = verse?.getOrNull()?.joinToString(" ") { it.text }.orEmpty()
         Surface(color = LocalHarmony.current.hero, contentColor = LocalHarmony.current.onHero, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {

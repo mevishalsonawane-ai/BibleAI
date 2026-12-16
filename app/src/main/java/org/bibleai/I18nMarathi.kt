@@ -506,4 +506,10 @@ internal val marathi: Map<String, String> = mapOf(
     "This Bible could not be searched." to "या बायबलमध्ये शोध घेता आला नाही.",
     "Scripture could not be opened" to "पवित्र शास्त्र उघडता आले नाही",
     "Free some storage space on this phone, then reopen Divine Harmony." to "या फोनमधील थोडी जागा मोकळी करा, मग Divine Harmony पुन्हा उघडा.",
+    "Recent searches" to "अलीकडील शोध",
+    "Read today’s plan" to "आजची योजना वाचा",
+    "{0} · Day {1}: {2}" to "{0} · दिवस {1}: {2}",
+    "Include my reading plan" to "माझी वाचन योजनाही समाविष्ट करा",
+    "Adds the next day of your reading plan, with a button to open it." to "तुमच्या वाचन योजनेचा पुढचा दिवस, तो उघडण्याच्या बटणासह, जोडतो.",
+    "Delete this prayer?" to "ही प्रार्थना हटवायची?",
 )

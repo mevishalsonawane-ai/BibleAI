@@ -1,7 +1,14 @@
 package org.bibleai
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -9,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
@@ -16,7 +24,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -27,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: String, linkedEdition: String = "", dataVersion: Int = 0) {
+fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: String, linkedEdition: String = "", dataVersion: Int = 0, show: String = "") {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, 0) }
     var editionId by rememberSaveable { mutableStateOf(linkedEdition.takeIf { id -> editions.any { it.id == id } } ?: prefs.getString("edition", null) ?: editions.first().id) }
@@ -39,7 +50,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         mutableIntStateOf((saved.substringAfter(" ").substringBefore(":").toIntOrNull() ?: 1).coerceIn(1, chapterCount))
     }
     var label by rememberSaveable(ed.id, initial) { mutableStateOf(saved.substringAfter(":", "1")) }
-    var panel by rememberSaveable { mutableStateOf("") }
+    var panel by rememberSaveable { mutableStateOf(show.takeIf { it in setOf("Search", "Tools") }.orEmpty()) }
     var font by remember { mutableIntStateOf(prefs.getInt("reader-size", 20).coerceIn(16, 32)) }
     var bookmarks by remember(ed.id, dataVersion) { mutableStateOf(prefs.getStringSet("marks-${ed.id}", emptySet()).orEmpty().toSet()) }
     var highlights by remember(ed.id, dataVersion) { mutableStateOf(prefs.getStringSet("highlights-${ed.id}", emptySet()).orEmpty().toSet()) }
@@ -52,6 +63,15 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         label = key.substringAfter(":")
         panel = ""
     }
+    // +1 after moving forward, -1 after moving back: decides which way the chapter title slides.
+    var lastStep by remember { mutableIntStateOf(0) }
+    fun turn(step: Int) {
+        adjacentChapter(ed.books, book, chapter, step)?.let { (b, c) -> lastStep = step; book = b; chapter = c; label = "1" }
+    }
+    val previous = adjacentChapter(ed.books, book, chapter, -1)
+    val following = adjacentChapter(ed.books, book, chapter, 1)
+    fun chapterName(target: Pair<String, Int>) =
+        if (target.first == book) t("Chapter {0}", target.second) else "${ed.books.getValue(target.first).first} ${target.second}"
     val result = scriptureResult(ed.id, book, chapter) { store.chapter(ed, book, chapter) }
     // Read alongside: an optional second Bible shown under each verse.
     var secondId by rememberSaveable { mutableStateOf(prefs.getString("second-edition", null)) }
@@ -69,6 +89,8 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         val today = java.time.LocalDate.now()
         prefs.edit().putStringSet("read-days", recordReadingDay(prefs.getStringSet("read-days", emptySet()).orEmpty(), today)).apply()
     }
+    var drag by remember { mutableFloatStateOf(0f) }
+    val swipeDistance = with(LocalDensity.current) { 96.dp.toPx() }
     var colours by remember(ed.id, dataVersion) { mutableStateOf(highlightColours(prefs.all, ed.id)) }
     val extras = LocalHarmony.current
 
@@ -77,10 +99,19 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             Surface(onClick = { panel = "Navigate" }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.widthIn(max = 230.dp)) {
                 Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(ed.books.getValue(book).first, style = MaterialTheme.typography.titleMedium,
-                        fontFamily = contentFont(ed.languageTag), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false))
-                    Text(" $chapter", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    // The title slides in from the side the reader moved towards.
+                    AnimatedContent(targetState = book to chapter, modifier = Modifier.weight(1f, fill = false), label = "chapter title",
+                        transitionSpec = {
+                            val dir = if (lastStep < 0) -1 else 1
+                            (slideInHorizontally { w -> dir * w / 2 } + fadeIn()) togetherWith (slideOutHorizontally { w -> -dir * w / 2 } + fadeOut())
+                        }) { (b, c) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(ed.books[b]?.first ?: b, style = MaterialTheme.typography.titleMedium,
+                                fontFamily = contentFont(ed.languageTag), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false))
+                            Text(" $c", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        }
+                    }
                     Icon(Icons.Filled.ArrowDropDown, t("Choose passage"))
                 }
             }
@@ -92,7 +123,16 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         when {
             result == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
             result.isFailure -> EmptyState(t("This Bible could not be opened"), t("Free some storage space, then open the Bible again."))
-            else -> LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
+            // Swipe left for the next chapter and right for the previous one; the page follows the finger a little.
+            else -> LazyColumn(state = state, modifier = Modifier.fillMaxSize()
+                .graphicsLayer { translationX = drag * 0.35f; alpha = 1f - (kotlin.math.abs(drag) / (swipeDistance * 4f)).coerceIn(0f, 0.4f) }
+                .pointerInput(ed.id, book, chapter) {
+                    detectHorizontalDragGestures(onDragEnd = {
+                        val step = swipeStep(drag, swipeDistance)
+                        drag = 0f
+                        if (step != 0) turn(step)
+                    }, onDragCancel = { drag = 0f }) { change, amount -> change.consume(); drag += amount }
+                }, contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
                 items(rows, key = { it.key }) { row ->
                     val current = row == selected
                     val marked = row.key in highlights
@@ -119,11 +159,16 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 }
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        OutlinedButton(enabled = chapter > 1, onClick = { chapter--; label = "1" }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null); Text(t("Chapter {0}", chapter - 1).takeIf { chapter > 1 } ?: t("Previous"))
+                        OutlinedButton(enabled = previous != null, onClick = { turn(-1) }, modifier = Modifier.weight(1f, fill = false)) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null)
+                            Text(previous?.let { chapterName(it) } ?: t("Previous"), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                fontFamily = contentFont(ed.languageTag))
                         }
-                        OutlinedButton(enabled = chapter < chapterCount, onClick = { chapter++; label = "1" }) {
-                            Text(t("Chapter {0}", chapter + 1).takeIf { chapter < chapterCount } ?: t("Next")); Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(enabled = following != null, onClick = { turn(1) }, modifier = Modifier.weight(1f, fill = false)) {
+                            Text(following?.let { chapterName(it) } ?: t("Next"), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                fontFamily = contentFont(ed.languageTag))
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                         }
                     }
                 }
@@ -259,9 +304,29 @@ private fun ScriptureSearch(store: ScriptureStore, ed: Edition, go: (String) -> 
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (query.isNotBlank()) search = query.trim() }),
         trailingIcon = { IconButton(enabled = query.isNotBlank(), onClick = { search = query.trim() }) { Icon(Icons.Outlined.Search, t("Search")) } })
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(SearchScope.ALL to t("Whole Bible"), SearchScope.OLD to t("Old Testament"), SearchScope.NEW to t("New Testament")).forEach { (value, label) ->
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(listOf(SearchScope.ALL to t("Whole Bible"), SearchScope.OLD to t("Old Testament"), SearchScope.NEW to t("New Testament"))) { (value, label) ->
             FilterChip(scope == value, { scope = value }, label = { Text(label) })
+        }
+    }
+    // Recent searches, newest first, shared by every Bible.
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PREFS, 0) }
+    var recentSearches by remember { mutableStateOf(decodeRecentSearches(prefs.getString(RECENT_SEARCHES, null))) }
+    LaunchedEffect(search) {
+        if (search.isNotEmpty()) {
+            recentSearches = rememberSearch(recentSearches, search)
+            prefs.edit().putString(RECENT_SEARCHES, recentSearches.joinToString("\n")).apply()
+        }
+    }
+    if (search.isEmpty() && recentSearches.isNotEmpty()) {
+        SectionTitle(t("Recent searches"), action = {
+            TextButton(onClick = { recentSearches = emptyList(); prefs.edit().remove(RECENT_SEARCHES).apply() }) { Text(t("Clear")) }
+        })
+        recentSearches.forEach { term ->
+            NavRow(term, null, icon = Icons.Outlined.History, titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = contentFont(ed.languageTag))) {
+                query = term; search = term
+            }
         }
     }
     if (search.isNotEmpty()) {
@@ -283,7 +348,7 @@ private fun ScriptureSearch(store: ScriptureStore, ed: Edition, go: (String) -> 
                             val (snippet, at) = searchSnippet(hit.text, search)
                             Text(buildAnnotatedString {
                                 append(snippet)
-                                if (at >= 0) addStyle(SpanStyle(background = mark, color = LocalHarmony.current.onHighlight), at, at + search.length)
+                                if (at >= 0) addStyle(SpanStyle(background = mark, color = LocalHarmony.current.onHighlight), at, (at + search.length).coerceAtMost(snippet.length))
                             }, style = readingStyle(ed.languageTag, 16))
                         }
                     }
@@ -293,9 +358,47 @@ private fun ScriptureSearch(store: ScriptureStore, ed: Edition, go: (String) -> 
     }
 }
 
+const val RECENT_SEARCHES = "recent-searches"
+
+fun decodeRecentSearches(saved: String?): List<String> = saved.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
+
+/** Puts [term] first, drops an earlier copy of it (ignoring case), and keeps the newest [max]. */
+fun rememberSearch(recent: List<String>, term: String, max: Int = 6): List<String> {
+    val clean = term.trim().replace('\n', ' ')
+    if (clean.isEmpty()) return recent
+    return (listOf(clean) + recent.filterNot { it.equals(clean, ignoreCase = true) }).take(max)
+}
+
+/** A finished horizontal drag of [drag] pixels: 1 for the next chapter (swiped left), -1 for the previous, 0 if too short. */
+fun swipeStep(drag: Float, distance: Float): Int = when {
+    drag <= -distance -> 1
+    drag >= distance -> -1
+    else -> 0
+}
+
+/**
+ * The chapter before or after this one, crossing into the neighbouring book at either end
+ * (Genesis 50 → Exodus 1, Exodus 1 → Genesis 50). Null before the first chapter or after the last.
+ * Books follow the edition's own order.
+ */
+fun adjacentChapter(books: Map<String, Pair<String, Int>>, book: String, chapter: Int, step: Int): Pair<String, Int>? {
+    val codes = books.keys.toList()
+    val i = codes.indexOf(book)
+    if (i < 0) return null
+    val count = books.getValue(book).second
+    return when {
+        step > 0 && chapter < count -> book to chapter + 1
+        step > 0 -> codes.getOrNull(i + 1)?.let { it to 1 }
+        step < 0 && chapter > 1 -> book to chapter - 1
+        step < 0 -> codes.getOrNull(i - 1)?.let { it to books.getValue(it).second }
+        else -> book to chapter
+    }
+}
+
 /** A window of the verse around the first match, and where the match starts in it (-1 if not found). */
 fun searchSnippet(text: String, term: String, radius: Int = 70): Pair<String, Int> {
-    val i = text.lowercase().indexOf(term.lowercase())
+    // Compare character by character so the index is into the original text, even where lowercasing changes the length.
+    val i = if (term.isEmpty()) -1 else text.indexOf(term, ignoreCase = true)
     if (i < 0) return text.take(radius * 2) to -1
     val start = (i - radius).coerceAtLeast(0).let { s -> text.lastIndexOf(' ', s).takeIf { it in 0 until i }?.plus(1) ?: s }
     val end = (i + term.length + radius).coerceAtMost(text.length)

@@ -538,4 +538,11 @@ T = [
 ("This Bible could not be searched.", "इस बाइबल में खोज नहीं हो सकी।", "या बायबलमध्ये शोध घेता आला नाही."),
 ("Scripture could not be opened", "पवित्रशास्त्र खोला नहीं जा सका", "पवित्र शास्त्र उघडता आले नाही"),
 ("Free some storage space on this phone, then reopen Divine Harmony.", "इस फ़ोन में कुछ जगह खाली करें, फिर Divine Harmony दोबारा खोलें।", "या फोनमधील थोडी जागा मोकळी करा, मग Divine Harmony पुन्हा उघडा."),
+# Cycle 2: reader swipe, recent searches, plan reminder, prayer delete confirmation
+("Recent searches", "हाल की खोजें", "अलीकडील शोध"),
+("Read today’s plan", "आज की योजना पढ़ें", "आजची योजना वाचा"),
+("{0} · Day {1}: {2}", "{0} · दिन {1}: {2}", "{0} · दिवस {1}: {2}"),
+("Include my reading plan", "मेरी पठन योजना भी शामिल करें", "माझी वाचन योजनाही समाविष्ट करा"),
+("Adds the next day of your reading plan, with a button to open it.", "आपकी पठन योजना का अगला दिन, उसे खोलने के बटन के साथ, जोड़ता है।", "तुमच्या वाचन योजनेचा पुढचा दिवस, तो उघडण्याच्या बटणासह, जोडतो."),
+("Delete this prayer?", "यह प्रार्थना हटाएँ?", "ही प्रार्थना हटवायची?"),
 ]

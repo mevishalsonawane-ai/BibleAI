@@ -92,6 +92,15 @@ tap_desc() { # taps the element whose content-desc is $1
 prefs en LIGHT
 for r in today bible songs study church plans settings notes prayer memory; do shot "en-$r" "$r"; done
 shot en-verse-card today card
+# Swipe left on the reader: the next chapter (Psalm 24) slides in.
+read -r sw sh <<<"$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' ')"
+shot en-bible-before-swipe bible
+adb shell input swipe $((sw * 85 / 100)) $((sh / 2)) $((sw * 15 / 100)) $((sh / 2)) 250; sleep 3
+adb exec-out screencap -p > "$out/en-bible-swiped.png"
+prefs en LIGHT "<string name=\"recent-searches\">shepherd"$'\n'"love one another"$'\n'"living water</string>
+<boolean name=\"reminders\" value=\"true\" /><boolean name=\"reminder-plan\" value=\"true\" />"
+shot en-bible-recent-searches bible Search
+shot en-settings-reminders settings
 prefs hi LIGHT '<string name="second-edition">engwebp</string>';  shot hi-today today; shot hi-bible bible
 shot hi-verse-card today card
 prefs mr LIGHT;  shot mr-today today; shot mr-church church; shot mr-settings settings; shot mr-study study

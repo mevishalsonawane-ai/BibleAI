@@ -162,7 +162,7 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
                 Route.BIBLE, Route.SCRIPTURE -> Box(body.padding(horizontal = 16.dp)) {
                     if (editions.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else OfflineReader(store, editions, if (route == Route.SCRIPTURE) selected else "",
-                        routeEdition.ifBlank { edition?.id.orEmpty() }, dataVersion)
+                        routeEdition.ifBlank { edition?.id.orEmpty() }, dataVersion, launch.show)
                 }
                 else -> Column(body.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
                     when (route) {
@@ -178,7 +178,7 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
                         Route.PRAYER -> PrayerJournal(prefs, dataVersion)
                         Route.MEMORY -> MemoryVerses(prefs, store, editions, dataVersion)
                         Route.NOTES -> NotesScreen(prefs, editions, dataVersion) { ref, ed -> open(Route.SCRIPTURE, ref, ed) }
-                        Route.PLANS -> if (edition != null) ReadingPlans(prefs, edition) { ref -> open(Route.SCRIPTURE, ref, edition.id) }
+                        Route.PLANS -> if (edition != null) ReadingPlans(prefs, edition, dataVersion) { ref -> open(Route.SCRIPTURE, ref, edition.id) }
                         Route.SETTINGS -> SettingsScreen(prefs, edition, languages, themeMode, uiChoice,
                             setUiLanguage = { uiChoice = it; prefs.edit().putString(Ui.PREF, it).apply() },
                             setTheme = { themeMode = it; prefs.edit().putString("theme", it.name).apply() },
