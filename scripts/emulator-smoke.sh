@@ -91,6 +91,13 @@ church() {
   adb shell run-as $pkg sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/c.xml shared_prefs/church_account.xml'"
 }
 
+tap_text() { # taps the element whose text is $1
+  adb shell uiautomator dump /sdcard/w.xml >/dev/null && adb pull /sdcard/w.xml /tmp/w.xml >/dev/null
+  local b; b=$(grep -o "text=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" /tmp/w.xml | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' || true)
+  [ -n "$b" ] || { echo "not found: $1"; return 0; }
+  local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<<"$(echo "$b" | tr -d '[]' | tr ',' ' ')"
+  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+}
 tap_desc() { # taps the element whose content-desc is $1
   adb shell uiautomator dump /sdcard/w.xml >/dev/null && adb pull /sdcard/w.xml /tmp/w.xml >/dev/null
   local b; b=$(grep -o "content-desc=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" /tmp/w.xml | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' || true)
@@ -111,6 +118,11 @@ prefs en LIGHT "<string name=\"recent-searches\">shepherd"$'\n'"love one another
 <boolean name=\"reminders\" value=\"true\" /><boolean name=\"reminder-plan\" value=\"true\" />"
 shot en-bible-recent-searches bible Search
 shot en-settings-reminders settings
+# Cycle 5: search options. "Whole words" on, then a recent search is run again.
+prefs en LIGHT "<string name=\"recent-searches\">shepherd"$'\n'"love one another</string><boolean name=\"search-whole-words\" value=\"true\" />"
+shot en-bible-search-options bible Search
+tap_text "love one another"; sleep 4
+adb exec-out screencap -p > "$out/en-bible-search-whole.png"
 # Memory verse games (cycle 3): fill in the missing words, and put the words in order.
 shot en-memory-fill memory fill
 shot en-memory-order memory order
@@ -135,6 +147,14 @@ if church; then
   adb shell am start -W -n $pkg/.MainActivity -a org.bibleai.CHURCH_NEWS >/dev/null; sleep 9
   adb exec-out screencap -p > "$out/en-church-from-notification.png"
 fi
+# Cycle 5: two unread church posts by someone else show a count on the Church tab (no server needed: nothing is fetched on Songs).
+now_ms=$(( $(date +%s) * 1000 ))
+cache='[{&quot;id&quot;:4,&quot;kind&quot;:&quot;prayer&quot;,&quot;title&quot;:&quot;Exams this week&quot;,&quot;body&quot;:&quot;&quot;,&quot;authorId&quot;:2,&quot;author&quot;:&quot;Asha&quot;,&quot;createdAt&quot;:1765000000000},{&quot;id&quot;:5,&quot;kind&quot;:&quot;announcement&quot;,&quot;title&quot;:&quot;Choir on Saturday&quot;,&quot;body&quot;:&quot;&quot;,&quot;authorId&quot;:2,&quot;author&quot;:&quot;Asha&quot;,&quot;createdAt&quot;:1765000000000}]'
+printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<string name="server">http://10.0.2.2:8080</string>\n<string name="token">screenshot</string>\n<long name="user" value="1" />\n<long name="posts-group" value="1" />\n<long name="posts-fetched" value="%s" />\n<long name="seen-post" value="3" />\n<string name="posts-cache">%s</string>\n</map>\n' "$now_ms" "$cache" > /tmp/c.xml
+adb push /tmp/c.xml /data/local/tmp/c.xml >/dev/null; adb shell chmod 644 /data/local/tmp/c.xml
+prefs en LIGHT
+adb shell run-as $pkg sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/c.xml shared_prefs/church_account.xml'"
+shot en-church-badge songs
 
 adb logcat -d -b crash > "$out/crashes.txt"
 if grep -q "Process: $pkg" "$out/crashes.txt"; then

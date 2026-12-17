@@ -130,18 +130,27 @@ class ChurchClient(context: Context) {
     val cachedGroup: Long get() = prefs.getLong("posts-group", -1)
     /** Today refreshes church news at most this often, so switching tabs doesn't hit the network. */
     fun newsIsStale(now: Long) = now - prefs.getLong("posts-fetched", 0L) > 15 * 60_000L
-    /** The posts of the cached group that are new since the reader last saw the list (see [newChurchPosts]); marks them seen. */
+    /** The last post the reader has seen on the church screen (-1 before the first look). */
+    val seenPost: Long get() = prefs.getLong(CHURCH_SEEN, -1)
+    /** Cached posts by others that the reader has not opened the church screen to see yet (for the dot on the Church tab). */
+    fun unreadPosts(): List<ChurchPost> = if (!signedIn || cachedGroup < 0) emptyList() else newChurchPosts(cachedPosts(), seenPost, userId)
+    /**
+     * Fetches the cached group's posts and returns those to announce (see [postsToAnnounce]): every unread post, but only
+     * when at least one arrived since the last notification. Posts stay unread until the church screen is opened.
+     */
     suspend fun newPosts(): List<ChurchPost> {
         val group = cachedGroup
         if (!signedIn || group < 0) return emptyList()
-        val seen = prefs.getLong(CHURCH_SEEN, -1)
         val list = posts(group)
-        markSeen(list)
-        return newChurchPosts(list, seen, userId)
+        // The first check only notes where the reader is.
+        if (seenPost < 0) { markSeen(list); return emptyList() }
+        val announce = postsToAnnounce(list, seenPost, prefs.getLong(CHURCH_NOTIFIED, -1), userId)
+        if (announce.isNotEmpty()) prefs.edit().putLong(CHURCH_NOTIFIED, announce.maxOf { it.id }).apply()
+        return announce
     }
     /** Called when the reader sees the church's posts, so they are not announced again. */
     fun markSeen(posts: List<ChurchPost>) {
-        val seen = prefs.getLong(CHURCH_SEEN, -1)
+        val seen = seenPost
         val latest = latestPostId(posts, seen)
         if (latest != seen) prefs.edit().putLong(CHURCH_SEEN, latest).apply()
     }

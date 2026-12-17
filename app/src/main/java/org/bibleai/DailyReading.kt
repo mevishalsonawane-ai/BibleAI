@@ -46,7 +46,8 @@ fun nextReminder(now: ZonedDateTime, minutes: Int): ZonedDateTime {
     return if (today.isAfter(now)) today else now.toLocalDate().plusDays(1).atTime(time).atZone(now.zone)
 }
 
-private fun scheduleReminder(context: Context) {
+/** Sets (or cancels) the next daily verse alarm to match the setting. Setting it again replaces the same alarm. */
+fun scheduleReminder(context: Context) {
     val prefs = context.getSharedPreferences(PREFS, 0)
     val alarms = context.getSystemService(AlarmManager::class.java)
     val trigger = PendingIntent.getBroadcast(context, 12, Intent(context, DailyReminderReceiver::class.java),

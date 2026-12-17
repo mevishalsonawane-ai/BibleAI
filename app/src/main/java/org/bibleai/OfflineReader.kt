@@ -309,9 +309,18 @@ private fun ScriptureSearch(store: ScriptureStore, ed: Edition, go: (String) -> 
             FilterChip(scope == value, { scope = value }, label = { Text(label) })
         }
     }
-    // Recent searches, newest first, shared by every Bible.
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, 0) }
+    // How words match: every word anywhere (default), the exact phrase, and whole words only. Remembered between searches.
+    var options by remember { mutableStateOf(SearchOptions(prefs.getBoolean(SEARCH_PHRASE, false), prefs.getBoolean(SEARCH_WHOLE, false))) }
+    fun setOptions(next: SearchOptions) {
+        options = next; prefs.edit().putBoolean(SEARCH_PHRASE, next.phrase).putBoolean(SEARCH_WHOLE, next.wholeWords).apply()
+    }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { FilterChip(options.phrase, { setOptions(options.copy(phrase = !options.phrase)) }, label = { Text(t("Exact phrase")) }) }
+        item { FilterChip(options.wholeWords, { setOptions(options.copy(wholeWords = !options.wholeWords)) }, label = { Text(t("Whole words")) }) }
+    }
+    // Recent searches, newest first, shared by every Bible.
     var recentSearches by remember { mutableStateOf(decodeRecentSearches(prefs.getString(RECENT_SEARCHES, null))) }
     LaunchedEffect(search) {
         if (search.isNotEmpty()) {
@@ -330,7 +339,7 @@ private fun ScriptureSearch(store: ScriptureStore, ed: Edition, go: (String) -> 
         }
     }
     if (search.isNotEmpty()) {
-        val matches = scriptureResult(ed.id, search, scope) { store.search(ed, search, scope) }
+        val matches = scriptureResult(ed.id, search, scope, options) { store.search(ed, search, scope, options) }
         val mark = LocalHarmony.current.highlights[1]
         when {
             matches == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -345,10 +354,11 @@ private fun ScriptureSearch(store: ScriptureStore, ed: Edition, go: (String) -> 
                         Column(Modifier.padding(vertical = 8.dp)) {
                             Text("${ed.books[hit.book]?.first} ${hit.chapter}:${hit.verse}", style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.tertiary, fontFamily = contentFont(ed.languageTag))
-                            val (snippet, at) = searchSnippet(hit.text, search)
+                            val (snippet, found) = searchSnippetRanges(hit.text, searchMatches(hit.text, search, options))
+                            val onMark = LocalHarmony.current.onHighlight
                             Text(buildAnnotatedString {
                                 append(snippet)
-                                if (at >= 0) addStyle(SpanStyle(background = mark, color = LocalHarmony.current.onHighlight), at, (at + search.length).coerceAtMost(snippet.length))
+                                found.forEach { r -> addStyle(SpanStyle(background = mark, color = onMark), r.first, (r.last + 1).coerceAtMost(snippet.length)) }
                             }, style = readingStyle(ed.languageTag, 16))
                         }
                     }

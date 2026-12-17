@@ -138,7 +138,11 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
     var composing by rememberSaveable { mutableStateOf<String?>(null) }
     var viewing by remember { mutableStateOf<ChurchPost?>(null) }
     var following by remember { mutableStateOf<ChurchPost?>(null) }
-    LaunchedEffect(group.id, reload) { act { posts = client.posts(group.id).also(client::markSeen); members = client.members(group.id) } }
+    // Posts newer than this were unread when the screen opened; they are marked "New" while it stays open.
+    val seenAtOpen = remember(group.id) { client.seenPost }
+    LaunchedEffect(group.id, reload) { act {
+        posts = client.posts(group.id).also(client::markSeen); clearChurchNotification(context); members = client.members(group.id)
+    } }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
         if (group.canPublish) {
@@ -166,7 +170,8 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
             "prayer" -> t("Prayer request from {0}", post.author) + if ("${post.id}" in praying.value) t(" · you are praying") else ""
             else -> post.body.take(160) + " — ${post.author}"
         }
-        NavRow(post.title, detail, when (post.kind) {
+        val fresh = seenAtOpen >= 0 && post.id > seenAtOpen && post.authorId != client.userId
+        NavRow(post.title, if (fresh) t("New · {0}", detail) else detail, when (post.kind) {
             "service" -> Icons.AutoMirrored.Outlined.EventNote; "event" -> Icons.Outlined.Event
             "prayer" -> Icons.Outlined.VolunteerActivism; else -> Icons.Outlined.Campaign },
             trailing = if (group.admin || post.authorId == client.userId) ({

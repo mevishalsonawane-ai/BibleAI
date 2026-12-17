@@ -70,8 +70,10 @@ class ScriptureStore(private val context: Context) {
     fun chapter(edition: Edition, book: String, chapter: Int) =
         read(edition, "WHERE book=? AND chapter=? ORDER BY rowid", arrayOf(book, chapter.toString()))
 
-    fun search(edition: Edition, query: String, scope: SearchScope = SearchScope.ALL): List<Passage> {
-        val term = scriptureSearchTerm(query) ?: return emptyList()
+    /** Up to 50 verses matching [query] (see [searchMatches]), in Bible order. */
+    fun search(edition: Edition, query: String, scope: SearchScope = SearchScope.ALL, options: SearchOptions = SearchOptions()): List<Passage> {
+        if (scriptureSearchTerm(query) == null) return emptyList()
+        val terms = searchTerms(query, options)
         val nt = protestantCanon.drop(newTestamentStart).map { it.first }
         val inList = nt.joinToString(",") { "?" }
         val (filter, args) = when (scope) {
@@ -79,7 +81,10 @@ class ScriptureStore(private val context: Context) {
             SearchScope.NEW -> " AND book IN ($inList)" to nt
             SearchScope.OLD -> " AND book NOT IN ($inList)" to nt
         }
-        return read(edition, "WHERE instr(lower(text),lower(?))>0$filter ORDER BY rowid LIMIT 50", (listOf(term) + args).toTypedArray())
+        // SQLite narrows by plain containment (its lower() knows only ASCII); the exact rules run here, ignoring case in every script.
+        val contains = terms.joinToString(" AND ") { "instr(lower(text),lower(?))>0" }
+        return read(edition, "WHERE $contains$filter ORDER BY rowid LIMIT 5000", (terms + args).toTypedArray())
+            .asSequence().filter { searchMatches(it.text, query, options).isNotEmpty() }.take(50).toList()
     }
 
     fun study(edition: Edition, question: String): List<Passage> {

@@ -32,6 +32,7 @@ import java.util.concurrent.Executors
 const val CHURCH_LINK = "org.bibleai.CHURCH_NEWS"
 const val CHURCH_NOTIFY = "notify-posts"
 const val CHURCH_SEEN = "seen-post"
+const val CHURCH_NOTIFIED = "notified-post"
 const val CHURCH_CHECK_EVERY = 3 * 60 * 60_000L
 private const val newsChannel = "church_news"
 private const val newsRequest = 20
@@ -45,6 +46,31 @@ val notifiedKinds = setOf("announcement", "event", "prayer", "service")
  */
 fun newChurchPosts(posts: List<ChurchPost>, seen: Long, me: Long): List<ChurchPost> =
     if (seen < 0) emptyList() else posts.filter { it.id > seen && it.authorId != me && it.kind in notifiedKinds }.sortedBy { it.id }
+
+/**
+ * What a check should announce: all unread posts ([newChurchPosts]), so a new notification never hides older posts the
+ * reader has not opened yet, but nothing at all unless one of them is newer than the last post announced ([notified]).
+ */
+fun postsToAnnounce(posts: List<ChurchPost>, seen: Long, notified: Long, me: Long): List<ChurchPost> {
+    val unread = newChurchPosts(posts, seen, me)
+    return if (unread.any { it.id > maxOf(seen, notified) }) unread else emptyList()
+}
+
+/** The badge on the Church tab: a count, capped so it stays a small dot. */
+fun unreadBadge(count: Int): String = if (count > 9) "9+" else "$count"
+
+/** Spoken with the Church tab by TalkBack. */
+fun unreadDescription(count: Int): String = if (count == 1) t("1 new post from your church") else t("{0} new posts from your church", count)
+
+/** Notifications can be shown: permission on Android 13+, and not blocked for the app in Android settings. */
+fun notificationsAllowed(context: Context): Boolean =
+    (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+        context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() != false
+
+/** Removes the church news notification once the reader has seen the posts in the app. */
+fun clearChurchNotification(context: Context) {
+    runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(newsRequest) }
+}
 
 /** The newest post id among [posts], never going back below [seen]. */
 fun latestPostId(posts: List<ChurchPost>, seen: Long): Long = maxOf(seen, posts.maxOfOrNull { it.id } ?: seen)
@@ -95,12 +121,12 @@ class ChurchNewsReceiver : BroadcastReceiver() {
         val pending = goAsync()
         executor.execute {
             try {
+                // Nothing can be shown: don't use the network, and leave the posts unread for the church screen.
+                if (!notificationsAllowed(context)) return@execute
                 val prefs = context.getSharedPreferences(PREFS, 0)
                 Ui.language = Ui.resolve(prefs)
                 val fresh = runBlocking { ChurchClient(context).newPosts() }
                 if (fresh.isEmpty()) return@execute
-                if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) return@execute
                 val (title, lines) = churchNewsText(fresh)
                 val manager = context.getSystemService(NotificationManager::class.java)
                 manager.createNotificationChannel(NotificationChannel(newsChannel, t("From your church"), NotificationManager.IMPORTANCE_DEFAULT))

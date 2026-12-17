@@ -540,4 +540,8 @@ internal val marathi: Map<String, String> = mapOf(
     "{0} new posts from your church" to "तुमच्या मंडळीकडून {0} नवीन सूचना",
     "Tell me about new posts" to "नवीन सूचनांबद्दल कळवा",
     "Checks your church’s server every few hours for announcements, events and prayer requests." to "दर काही तासांनी तुमच्या मंडळीच्या सर्व्हरवर घोषणा, कार्यक्रम आणि प्रार्थना विनंत्या तपासते.",
+    "1 new post from your church" to "तुमच्या मंडळीकडून 1 नवीन सूचना",
+    "New · {0}" to "नवीन · {0}",
+    "Exact phrase" to "नेमका वाक्यांश",
+    "Whole words" to "पूर्ण शब्द",
 )

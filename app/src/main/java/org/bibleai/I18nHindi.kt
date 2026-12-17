@@ -540,4 +540,8 @@ internal val hindi: Map<String, String> = mapOf(
     "{0} new posts from your church" to "आपकी कलीसिया से {0} नई सूचनाएँ",
     "Tell me about new posts" to "नई सूचनाओं के बारे में बताएँ",
     "Checks your church’s server every few hours for announcements, events and prayer requests." to "हर कुछ घंटों में आपकी कलीसिया के सर्वर पर घोषणाएँ, कार्यक्रम और प्रार्थना निवेदन देखता है।",
+    "1 new post from your church" to "आपकी कलीसिया से 1 नई सूचना",
+    "New · {0}" to "नया · {0}",
+    "Exact phrase" to "पूरा वाक्यांश",
+    "Whole words" to "पूरे शब्द",
 )

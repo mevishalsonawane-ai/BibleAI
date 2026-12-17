@@ -26,25 +26,44 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    private var launch by mutableStateOf(Launch())
+    private var launches by mutableIntStateOf(0)
+    // Outlives the launch key below, so following a link does not open a second set of Bible database handles.
+    private val store by lazy { ScriptureStore(applicationContext) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val start = Launch.from(intent)
-        setContent { DivineHarmonyApp(start) }
+        launch = Launch.from(intent)
+        launches = savedInstanceState?.getInt("launches") ?: 0 // keeps the saved screens after a rotation
+        // A new launch key starts the screens afresh, so saved navigation does not override the linked screen.
+        setContent { key(launches) { DivineHarmonyApp(launch, store) } }
     }
 
-    /** A notification or widget tap while the app is open: start over at the linked verse. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("launches", launches)
+    }
+
+    /**
+     * A notification or widget tap while the app is open (single top): go to what it links to. Recreating the activity
+     * instead would restore the saved screen over the link.
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == DAILY_LINK || intent.action == CHURCH_LINK) { setIntent(intent); recreate() }
+        if (opensLink(intent.action)) { setIntent(intent); launch = Launch.from(intent); launches++ }
     }
 }
+
+/** Intents that should take the reader to a verse or the church screen even when the app is already open. */
+fun opensLink(action: String?): Boolean = action == DAILY_LINK || action == CHURCH_LINK
 
 /** What the app was opened for: a notification's verse, or (for automated screenshots) a screen. */
 data class Launch(val route: String = Route.TODAY, val reference: String = "", val edition: String = "", val show: String = "") {
@@ -81,11 +100,11 @@ private fun titleOf(route: String) = when (route) {
 }
 
 @Composable
-fun DivineHarmonyApp(launch: Launch = Launch()) {
+fun DivineHarmonyApp(launch: Launch = Launch(), shared: ScriptureStore? = null) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences(PREFS, 0) }
     var themeMode by rememberSaveable { mutableStateOf(readThemeMode(prefs)) }
-    val store = remember { ScriptureStore(context) }
+    val store = remember { shared ?: ScriptureStore(context) }
     val catalog = scriptureResult(store) { store.editions }
     val editions = catalog?.getOrNull().orEmpty()
     val languages = editions.distinctBy { it.languageTag }
@@ -101,7 +120,23 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
     LaunchedEffect(editions) { if (editions.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { store.pruneOutdated() } } }
     LaunchedEffect(language) { if (language != null) VerseWidget.refresh(context) }
     // Church news checks stop if the app is force-stopped; set them again when it opens (no-op when already set or off).
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { scheduleChurchCheck(context, restart = false) } } }
+    // The daily verse alarm is lost the same way; setting it again only replaces the same alarm.
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) {
+        runCatching { scheduleChurchCheck(context, restart = false) }
+        runCatching { scheduleReminder(context) }
+    } }
+    // Posts by others that the reader has not opened yet: a count on the Church tab, kept current as checks run.
+    val churchPrefs = remember { context.getSharedPreferences(CHURCH_PREFS, 0) }
+    var churchChanges by remember { mutableIntStateOf(0) }
+    DisposableEffect(churchPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> churchChanges++ }
+        churchPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { churchPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    var churchUnread by remember { mutableIntStateOf(0) }
+    LaunchedEffect(churchChanges, dataVersion) {
+        churchUnread = withContext(Dispatchers.IO) { runCatching { ChurchClient(context).unreadPosts().size }.getOrDefault(0) }
+    }
 
     var route by rememberSaveable { mutableStateOf(launch.route) }
     var stack by rememberSaveable { mutableStateOf(if (launch.route == Route.TODAY) listOf<String>() else listOf(Route.TODAY)) }
@@ -163,8 +198,13 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
             bottomBar = {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     tabs.forEach { tab ->
+                        val unread = if (tab.route == Route.CHURCH) churchUnread else 0
                         NavigationBarItem(selected = tab.route == activeTab, onClick = { switchTab(tab.route) },
-                            icon = { Icon(tab.icon, null) }, label = { Text(t(tab.label)) },
+                            icon = {
+                                if (unread > 0) BadgedBox(badge = { Badge(containerColor = Harmony.Rose, contentColor = Harmony.OnIndigo) { Text(unreadBadge(unread)) } }) { Icon(tab.icon, null) }
+                                else Icon(tab.icon, null)
+                            }, label = { Text(t(tab.label)) },
+                            modifier = if (unread > 0) Modifier.semantics { stateDescription = unreadDescription(unread) } else Modifier,
                             colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.tertiaryContainer,
                                 selectedIconColor = MaterialTheme.colorScheme.onTertiaryContainer))
                     }
