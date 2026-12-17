@@ -21,7 +21,8 @@ test -s "$out/pid.txt"
 adb exec-out screencap -p > "$out/00-first-launch.png"
 # The emulator's own launcher sometimes freezes and covers the app with an "isn't responding" dialog.
 dismiss_system_dialog() {
-  local b; b=$(grep -o 'text="\(Wait\|Close app\)"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$1" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' || true)
+  # Prefer "Wait": "Close app" restarts the launcher, which on a slow emulator hangs again straight away.
+  local b; b=$( { grep -o 'text="Wait"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$1"; grep -o 'text="Close app"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$1"; } | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' || true)
   [ -n "$b" ] || return 0
   local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<<"$(echo "$b" | tr -d '[]' | tr ',' ' ')"
   echo "Dismissing a system 'not responding' dialog"
@@ -33,6 +34,12 @@ dismiss_system_dialog() {
 for attempt in $(seq 1 12); do
   adb shell uiautomator dump /sdcard/window.xml >/dev/null && adb pull /sdcard/window.xml "$out/first-launch.xml" >/dev/null
   grep -q 'Divine Harmony' "$out/first-launch.xml" && break
+  # The dialog may belong to the launcher while Divine Harmony is already in front underneath it.
+  resumed=$(adb shell dumpsys activity activities 2>/dev/null | grep "ResumedActivity" || true)
+  if grep -q "isn't responding" "$out/first-launch.xml" && [[ "$resumed" == *"$pkg/"* ]]; then
+    dismiss_system_dialog "$out/first-launch.xml"; adb shell uiautomator dump /sdcard/window.xml >/dev/null && adb pull /sdcard/window.xml "$out/first-launch.xml" >/dev/null
+    echo "Divine Harmony is in front (behind a launcher dialog)"; break
+  fi
   [ "$attempt" = 12 ] && { echo 'First launch did not show Divine Harmony'; exit 1; }
   grep -q "isn't responding" "$out/first-launch.xml" && dismiss_system_dialog "$out/first-launch.xml"
   sleep $(( attempt < 6 ? 5 : 10 ))
@@ -57,6 +64,8 @@ shot() { # $1 name, $2 route, $3 optional panel to show, $4 optional reference o
   adb shell am force-stop $pkg
   adb shell am start -W -n $pkg/.MainActivity --es open "$2" --es show "${3:-none}" ${4:+--es reading "'$4'"} >/dev/null
   sleep 6
+  adb shell uiautomator dump /sdcard/s.xml >/dev/null 2>&1 && adb pull /sdcard/s.xml /tmp/s.xml >/dev/null 2>&1 \
+    && grep -q "isn't responding" /tmp/s.xml && { dismiss_system_dialog /tmp/s.xml; sleep 3; }
   adb exec-out screencap -p > "$out/$1.png"
 }
 
