@@ -18,7 +18,11 @@ Widget refresh (every 3 hours and on a language change, off the main thread) and
 - *Search options*: a verse now matches when it contains every word you typed, in any order (one word works as before). **Exact phrase** asks for the words together and in order; **Whole words** stops “love” matching “beloved”. Both are remembered. Matching ignores case and works in Hindi and Marathi: vowel signs and joiners count as part of the word, so “देव” does not match “देवाने”. Every matched word is highlighted in the result.
 - *Unread church posts*: the Church tab shows a count of posts by others you have not opened yet (TalkBack reads “2 new posts from your church”), kept current as background checks and Today's refresh bring news. Unread posts are marked “New ·” on the church screen while it is open. Opening the church screen marks them read, so a separate “Mark all read” was not needed.
 
-**Tests added:** `CycleFiveTest` (`SearchOptionsTest`, `ChurchUnreadTest`). Screenshots: search with Whole words, a whole-word search result, the Church tab count.
+- Found in the screenshots: after searching from the keyboard, the keyboard stayed open over most of the results. Searching now closes it.
+
+**Tests added:** `CycleFiveTest` (`SearchOptionsTest`, `ChurchUnreadTest`). Screenshots: search with Whole words, a whole-word search typed and run from the keyboard, the Church tab count.
+
+**CI note:** one push run hung for 20 minutes *after* the smoke test had passed (39 screens, no crash), while the emulator action shut the emulator down. The run was cancelled and re-run, and passed. If this happens again, add a `timeout-minutes` to the emulator step.
 
 **Left / skipped:** Song sets and event RSVP are next in line. Tamil, Telugu, Malayalam, Gujarati and Kannada interface translations still wait for native-speaker review.
 

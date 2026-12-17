@@ -300,10 +300,12 @@ private fun ScriptureSearch(store: ScriptureStore, ed: Edition, go: (String) -> 
     var query by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable(ed.id) { mutableStateOf("") }
     var scope by rememberSaveable { mutableStateOf(SearchScope.ALL) }
+    // Searching closes the keyboard, so the results are not hidden under it.
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("Words in the verse")) },
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (query.isNotBlank()) search = query.trim() }),
-        trailingIcon = { IconButton(enabled = query.isNotBlank(), onClick = { search = query.trim() }) { Icon(Icons.Outlined.Search, t("Search")) } })
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (query.isNotBlank()) { search = query.trim(); keyboard?.hide() } }),
+        trailingIcon = { IconButton(enabled = query.isNotBlank(), onClick = { search = query.trim(); keyboard?.hide() }) { Icon(Icons.Outlined.Search, t("Search")) } })
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(listOf(SearchScope.ALL to t("Whole Bible"), SearchScope.OLD to t("Old Testament"), SearchScope.NEW to t("New Testament"))) { (value, label) ->
             FilterChip(scope == value, { scope = value }, label = { Text(label) })
