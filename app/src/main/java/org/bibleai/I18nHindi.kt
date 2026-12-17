@@ -544,4 +544,11 @@ internal val hindi: Map<String, String> = mapOf(
     "New · {0}" to "नया · {0}",
     "Exact phrase" to "पूरा वाक्यांश",
     "Whole words" to "पूरे शब्द",
+    "You read yesterday. Read today to start a streak." to "आपने कल पढ़ा था। लगातार पढ़ना शुरू करने के लिए आज भी पढ़ें।",
+    "{0} days in a row. Read today to keep it going." to "लगातार {0} दिन। इसे जारी रखने के लिए आज भी पढ़ें।",
+    "Song {0} of {1}" to "गीत {0} / {1}",
+    "Next song" to "अगला गीत",
+    "Next: {0}" to "अगला: {0}",
+    "Present the song" to "गीत प्रदर्शित करें",
+    "Present all {0} songs" to "सभी {0} गीत प्रदर्शित करें",
 )

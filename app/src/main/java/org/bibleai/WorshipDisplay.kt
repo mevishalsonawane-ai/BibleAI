@@ -76,11 +76,19 @@ fun slideStepForKey(keyCode: Int): Int = when (keyCode) {
 }
 
 @Composable
-fun WorshipDisplay(prefs: SharedPreferences, song: WorshipSong, mode: String, close: () -> Unit) {
-    val slides = remember(song, mode) { worshipSlides(song, mode).ifEmpty { listOf(song.title) } }
-    var saved by rememberSaveable(song.id, mode) { mutableIntStateOf(0) }
+fun WorshipDisplay(prefs: SharedPreferences, song: WorshipSong, mode: String, close: () -> Unit) =
+    WorshipDisplay(prefs, listOf(song), mode, close)
+
+/** Presents [songs] back to back (a song set); with one song, that song alone. */
+@Composable
+fun WorshipDisplay(prefs: SharedPreferences, songs: List<WorshipSong>, mode: String, close: () -> Unit) {
+    if (songs.isEmpty()) return
+    val slides = remember(songs, mode) { setSlides(songs, mode) }
+    var saved by rememberSaveable(songs.joinToString("|") { it.id }, mode) { mutableIntStateOf(0) }
     // The song may have been edited since the index was saved; never read past its last slide.
     val index = saved.coerceIn(0, slides.lastIndex)
+    val slide = slides[index]
+    val song = songs[slide.song]
     // Reads the saved state when called, so gesture handlers that outlive a recomposition still move from the current slide.
     fun go(step: Int) { saved = nextSlide(saved.coerceIn(0, slides.lastIndex), step, slides.size) }
     var textSize by remember { mutableIntStateOf(prefs.getInt(PRESENT_SIZE, PRESENT_SIZE_DEFAULT).coerceIn(PRESENT_SIZE_MIN, PRESENT_SIZE_MAX)) }
@@ -138,11 +146,22 @@ fun WorshipDisplay(prefs: SharedPreferences, song: WorshipSong, mode: String, cl
                         }, onDragCancel = { drag = 0f }) { change, amount -> change.consume(); drag += amount }
                     }
                     .verticalScroll(key(index) { rememberScrollState() }), verticalArrangement = Arrangement.Center) {
-                    Text(slides[index], style = readingStyle(song.languageTag, textSize), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    Text(slide.text, style = readingStyle(song.languageTag, textSize), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                Text("${index + 1} / ${slides.size}", color = LocalHarmony.current.lamp)
-                if (index == 0 && slides.size > 1) Text(t("Tap the right side or swipe for the next slide."),
-                    style = MaterialTheme.typography.bodySmall, color = LocalHarmony.current.onHero.copy(alpha = 0.75f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${slide.number + 1} / ${slide.count}", color = LocalHarmony.current.lamp)
+                    if (songs.size > 1) Text(t("Song {0} of {1}", slide.song + 1, songs.size), color = LocalHarmony.current.onHero.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+                    Spacer(Modifier.weight(1f))
+                    if (slide.song < songs.lastIndex) TextButton(onClick = { saved = nextSongStart(slides, index) },
+                        colors = ButtonDefaults.textButtonColors(contentColor = LocalHarmony.current.onHero)) { Text(t("Next song")) }
+                }
+                val following = upNext(slides, index)
+                val faint = LocalHarmony.current.onHero.copy(alpha = 0.75f)
+                if (following != null) Text(t("Next: {0}", songs[following].title), style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = contentFont(songs[following].languageTag), color = faint)
+                else if (index == 0 && slides.size > 1) Text(t("Tap the right side or swipe for the next slide."),
+                    style = MaterialTheme.typography.bodySmall, color = faint)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Teal text on the indigo stage was hard to read; light text keeps Close and Previous legible.
                     val onStage = ButtonDefaults.textButtonColors(contentColor = LocalHarmony.current.onHero,

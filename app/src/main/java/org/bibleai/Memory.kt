@@ -29,6 +29,13 @@ fun review(card: MemoryCard, knewIt: Boolean, today: Long): MemoryCard {
 /** Due cards whose Bible is installed, in review order. */
 fun reviewable(due: List<MemoryCard>, installed: Set<String>) = due.filter { it.edition in installed }
 
+/**
+ * How many verses Today offers for review: the ones the memory screen will really show, so a verse whose Bible was
+ * removed is not counted. While the Bibles are still loading ([installed] empty) every due verse counts.
+ */
+fun reviewCount(cards: List<MemoryCard>, today: Long, installed: Set<String>): Int =
+    dueCards(cards, today).let { due -> if (installed.isEmpty()) due else reviewable(due, installed) }.size
+
 fun dueCards(cards: List<MemoryCard>, today: Long) = cards.filter { it.due <= today }.sortedWith(compareBy({ it.due }, { it.box }))
 
 /** "For God so loved" → "F___ G__ s_ l____": a hint that keeps the shape of every word. */

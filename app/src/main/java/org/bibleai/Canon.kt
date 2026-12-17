@@ -44,6 +44,22 @@ fun readingStreak(days: Set<String>, today: LocalDate): Int {
     return streak
 }
 
+/**
+ * What Today says about the reading streak, or null when there is none. A streak that ran until yesterday is still
+ * alive today, so the message asks for today's reading instead of claiming it was done.
+ */
+fun streakMessage(days: Set<String>, today: LocalDate): String? {
+    val streak = readingStreak(days, today)
+    val readToday = today.toString() in days
+    return when {
+        streak == 0 -> null
+        readToday && streak == 1 -> t("You read today. Come back tomorrow to start a streak.")
+        readToday -> t("{0} days of reading in a row", streak)
+        streak == 1 -> t("You read yesterday. Read today to start a streak.")
+        else -> t("{0} days in a row. Read today to keep it going.", streak)
+    }
+}
+
 /** Keeps the reading log small: only the last 400 days are needed for any streak. */
 fun recordReadingDay(days: Set<String>, today: LocalDate): Set<String> =
     (days + today.toString()).filter { runCatching { LocalDate.parse(it) }.getOrNull()?.isAfter(today.minusDays(400)) == true }.toSet()

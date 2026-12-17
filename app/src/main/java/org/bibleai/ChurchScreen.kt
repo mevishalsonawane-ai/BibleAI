@@ -29,7 +29,7 @@ fun ChurchScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, st
     // A church news notification opens "My church".
     var tab by rememberSaveable { mutableIntStateOf(if (show == "groups") 1 else prefs.getInt("church-tab", 0).coerceIn(0, 1)) }
     Segments(listOf(t("Service plan"), t("My church")), tab, Modifier.padding(bottom = 16.dp)) { tab = it; prefs.edit().putInt("church-tab", it).apply() }
-    if (tab == 0) LocalService(prefs, catalog, store, edition, editions.firstOrNull()) { item ->
+    if (tab == 0) LocalService(prefs, catalog, store, edition, editions.firstOrNull(), show) { item ->
         open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition)
     } else ChurchGroups(prefs) { item -> open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition) }
 }

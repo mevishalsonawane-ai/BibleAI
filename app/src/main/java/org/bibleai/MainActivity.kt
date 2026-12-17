@@ -108,6 +108,7 @@ fun DivineHarmonyApp(launch: Launch = Launch(), shared: ScriptureStore? = null) 
     val catalog = scriptureResult(store) { store.editions }
     val editions = catalog?.getOrNull().orEmpty()
     val languages = editions.distinctBy { it.languageTag }
+    val installedIds = remember(editions) { editions.map { it.id }.toSet() }
     var language by rememberSaveable { mutableStateOf(prefs.getString(CONTENT_LANGUAGE, null)) }
     var uiChoice by rememberSaveable { mutableStateOf(prefs.getString(Ui.PREF, "auto") ?: "auto") }
     val uiLanguage = Ui.resolve(uiChoice, language)
@@ -224,7 +225,7 @@ fun DivineHarmonyApp(launch: Launch = Launch(), shared: ScriptureStore? = null) 
                 }
                 else -> Column(body.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
                     when (route) {
-                        Route.TODAY -> TodayScreen(prefs, store, edition, dataVersion, launch.show,
+                        Route.TODAY -> TodayScreen(prefs, store, edition, installedIds, dataVersion, launch.show,
                             openReference = { ref, ed -> open(Route.SCRIPTURE, ref, ed) },
                             openRoute = { r -> if (r in Route.tabs) switchTab(r) else open(r) })
                         Route.SONGS -> SongsScreen(prefs, songCatalog, languages, edition?.languageTag ?: "en",

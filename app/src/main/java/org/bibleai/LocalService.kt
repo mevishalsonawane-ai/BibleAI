@@ -58,7 +58,8 @@ fun addSongToDraft(prefs: SharedPreferences, song: WorshipSong) {
 }
 
 @Composable
-fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, store: ScriptureStore, edition: Edition?, english: Edition?, open: (ServiceItem) -> Unit) {
+fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, store: ScriptureStore, edition: Edition?, english: Edition?,
+                 show: String = "", open: (ServiceItem) -> Unit) {
     var draft by remember { mutableStateOf(loadItems(prefs, "service-draft") ?: startingService) }
     var published by remember { mutableStateOf(loadItems(prefs, "service-published")) }
     var title by rememberSaveable { mutableStateOf("") }
@@ -89,6 +90,14 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
     var templates by remember { mutableStateOf(prefs.getStringSet(templatesKey,emptySet()).orEmpty().toSortedSet().toSet()) }
     var templateName by rememberSaveable { mutableStateOf("") }
     TextButton(onClick={ sheet="templates" }) { Text(t("Saved services")) }
+    // Every song in the service, presented back to back (the published order, or the draft before publishing).
+    val setSongs = serviceSongs(serviceToPresent(published, draft), catalog)
+    var presentingSet by rememberSaveable { mutableStateOf(show == "present-set") }
+    if (setSongs.isNotEmpty()) OutlinedButton(onClick = { presentingSet = true }) {
+        Text(if (setSongs.size == 1) t("Present the song") else t("Present all {0} songs", setSongs.size))
+    }
+    if (presentingSet && setSongs.isNotEmpty()) WorshipDisplay(prefs, setSongs,
+        prefs.getString("lyrics", "Both")?.takeIf { it in lyricModes } ?: "Both") { presentingSet = false }
     val order = published.orEmpty()
     if (order.isNotEmpty()) {
         var following by rememberSaveable { mutableStateOf(false) }

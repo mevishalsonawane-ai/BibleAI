@@ -28,7 +28,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Edition?, dataVersion: Int, show: String,
+fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Edition?, installed: Set<String>, dataVersion: Int, show: String,
                 openReference: (String, String) -> Unit, openRoute: (String) -> Unit) {
     val context = LocalContext.current
     val today = LocalDate.now()
@@ -49,7 +49,9 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
             Column(Modifier.padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Ui.locale)), style = MaterialTheme.typography.labelLarge,
                     color = extras.onHero.copy(alpha = 0.72f))
-                Text(verse?.text ?: if (daily?.isFailure == true) t("Today’s verse could not be opened.") else " ",
+                // A Bible without today's verse (a missing book or a different verse numbering) says so instead of staying blank.
+                val missing = daily?.isFailure == true || (daily != null && edition != null && verse == null)
+                Text(verse?.text ?: if (missing) t("Today’s verse could not be opened.") else " ",
                     style = readingStyle(edition?.languageTag, 24))
                 if (verse != null && edition != null) {
                     Text("${edition.books[verse.book]?.first} ${verse.chapter}:${verse.verse}", style = MaterialTheme.typography.titleMedium,
@@ -75,12 +77,11 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
     if (sharingCard && verse != null && edition != null) VerseCardSheet(verse.text,
         "${edition.books[verse.book]?.first} ${verse.chapter}:${verse.verse}", edition.title, edition.languageTag) { sharingCard = false }
 
-    val streak = remember(dataVersion) { readingStreak(prefs.getStringSet("read-days", emptySet()).orEmpty(), today) }
-    if (streak > 0) Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+    val streak = remember(dataVersion, today) { streakMessage(prefs.getStringSet("read-days", emptySet()).orEmpty(), today) }
+    if (streak != null) Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.LocalFireDepartment, null, tint = extras.lamp)
         Spacer(Modifier.width(8.dp))
-        Text(if (streak == 1) t("You read today. Come back tomorrow to start a streak.") else t("{0} days of reading in a row", streak),
-            style = MaterialTheme.typography.titleMedium)
+        Text(streak, style = MaterialTheme.typography.titleMedium)
     }
 
     val church = remember { ChurchClient(context) }
@@ -121,7 +122,7 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
         if (published != null) t("Follow along step by step") else t("Readings, songs and who leads each part"),
         Icons.Outlined.Church) { openRoute(Route.CHURCH) }
     val memory = remember(dataVersion) { decodeCards(prefs.getString(MEMORY, null)) }
-    val dueNow = dueCards(memory, today.toEpochDay()).size
+    val dueNow = reviewCount(memory, today.toEpochDay(), installed)
     NavRow(t("Memory verses"), when { memory.isEmpty() -> t("Learn verses by heart with short daily reviews")
         dueNow > 0 -> if (dueNow == 1) t("1 verse to review today") else t("{0} verses to review today", dueNow); else -> t("All reviewed for today") },
         Icons.Outlined.Psychology, trailing = if (dueNow > 0) ({ Badge(containerColor = extras.lamp) { Text("$dueNow") } }) else null) { openRoute(Route.MEMORY) }

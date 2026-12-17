@@ -129,6 +129,13 @@ shot en-memory-fill memory fill
 shot en-memory-order memory order
 # Presenting a song: larger text and slide controls; and the lyric mode chosen in Marathi.
 shot en-present lyrics present 'Amazing Grace'
+# Cycle 6: a service with two songs presented back to back, and a streak that ran until yesterday.
+svc='[{&quot;title&quot;:&quot;Opening prayer&quot;},{&quot;title&quot;:&quot;Amazing Grace&quot;,&quot;target&quot;:&quot;Lyrics&quot;,&quot;key&quot;:&quot;Amazing Grace&quot;},{&quot;title&quot;:&quot;तुझी स्तुती&quot;,&quot;target&quot;:&quot;Lyrics&quot;,&quot;key&quot;:&quot;तुझी स्तुती&quot;}]'
+prefs en LIGHT "<string name=\"service-draft\">$svc</string><string name=\"service-published\">$svc</string><string name=\"lyrics\">Original</string>"
+shot en-church-set church
+shot en-present-set church present-set
+tap_text "Next"; sleep 2; adb exec-out screencap -p > "$out/en-present-set-next.png"
+tap_text "Next song"; sleep 2; adb exec-out screencap -p > "$out/en-present-set-song2.png"
 prefs hi LIGHT '<string name="second-edition">engwebp</string>';  shot hi-today today; shot hi-bible bible
 shot hi-verse-card today card
 prefs mr LIGHT;  shot mr-today today; shot mr-church church; shot mr-settings settings; shot mr-study study
