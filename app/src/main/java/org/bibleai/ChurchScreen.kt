@@ -18,14 +18,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
 fun ChurchScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, store: ScriptureStore, edition: Edition?,
-                 editions: List<Edition>, open: (String, String, String) -> Unit) {
-    var tab by rememberSaveable { mutableIntStateOf(prefs.getInt("church-tab", 0).coerceIn(0, 1)) }
+                 editions: List<Edition>, show: String = "", open: (String, String, String) -> Unit) {
+    // A church news notification opens "My church".
+    var tab by rememberSaveable { mutableIntStateOf(if (show == "groups") 1 else prefs.getInt("church-tab", 0).coerceIn(0, 1)) }
     Segments(listOf(t("Service plan"), t("My church")), tab, Modifier.padding(bottom = 16.dp)) { tab = it; prefs.edit().putInt("church-tab", it).apply() }
     if (tab == 0) LocalService(prefs, catalog, store, edition, editions.firstOrNull()) { item ->
         open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition)
@@ -82,7 +84,8 @@ private fun ChurchGroups(prefs: SharedPreferences, openItem: (ServiceItem) -> Un
 
     SectionTitle(t("Join or start a church"))
     JoinOrCreate(client, busy, ::act) { joined -> selectedId = joined.id; refresh++ }
-    TextButton(onClick = { client.signOut(); signedIn = false; groups = null }, modifier = Modifier.padding(top = 16.dp)) {
+    TextButton(onClick = { client.signOut(); signedIn = false; groups = null
+        scope.launch(Dispatchers.IO) { scheduleChurchCheck(context) } }, modifier = Modifier.padding(top = 16.dp)) {
         Text(t("Sign out of {0}", client.server?.removePrefix("https://")))
     }
 }
@@ -135,7 +138,7 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
     var composing by rememberSaveable { mutableStateOf<String?>(null) }
     var viewing by remember { mutableStateOf<ChurchPost?>(null) }
     var following by remember { mutableStateOf<ChurchPost?>(null) }
-    LaunchedEffect(group.id, reload) { act { posts = client.posts(group.id); members = client.members(group.id) } }
+    LaunchedEffect(group.id, reload) { act { posts = client.posts(group.id).also(client::markSeen); members = client.members(group.id) } }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
         if (group.canPublish) {
@@ -151,6 +154,7 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
     }
 
     SectionTitle(t("From your church"))
+    ChurchNewsSwitch()
     if (posts.isEmpty() && !busy.running) Text(t("Nothing posted yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
     val praying = remember { mutableStateOf(prefs.getStringSet("praying-posts", emptySet()).orEmpty()) }
     posts.forEach { post ->

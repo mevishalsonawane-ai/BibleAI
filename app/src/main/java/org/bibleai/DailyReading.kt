@@ -145,7 +145,7 @@ fun ReminderSettings() {
 }
 
 @Composable
-private fun SwitchRow(title: String, detail: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, detail: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
         .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
         .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

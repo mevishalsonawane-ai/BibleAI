@@ -53,6 +53,7 @@ fun prayerOrder(list: List<Prayer>): List<Prayer> =
 
 @Composable
 fun PrayerJournal(prefs: SharedPreferences, dataVersion: Int) {
+    val offerUndo = LocalUndo.current
     var prayers by remember(dataVersion) { mutableStateOf(decodePrayers(prefs.getString(PRAYERS, null))) }
     fun save(next: List<Prayer>) { prayers = next; prefs.edit().putString(PRAYERS, encodePrayers(next)).apply() }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -104,13 +105,20 @@ fun PrayerJournal(prefs: SharedPreferences, dataVersion: Int) {
                     save(prayers.map { if (it.id == id) it.copy(answered = null) else it }); editing = null
                 }) { Text(t("Pray again")) }
             }
-            // Deleting asks once more: a prayer and its answer note cannot be brought back.
+            // Deleting asks once more, and can still be undone for a few seconds afterwards.
             var confirming by remember(id) { mutableStateOf(false) }
             if (existing != null && !confirming) TextButton(onClick = { confirming = true }) { Text(t("Delete")) }
             if (existing != null && confirming) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(t("Delete this prayer?"), modifier = Modifier.weight(1f))
                 TextButton(onClick = { confirming = false }) { Text(t("Cancel")) }
-                TextButton(onClick = { save(prayers.filter { it.id != id }); editing = null },
+                TextButton(onClick = {
+                    val index = prayers.indexOfFirst { it.id == id }
+                    save(prayers.filter { it.id != id }); editing = null
+                    offerUndo(t("Prayer deleted")) {
+                        val current = decodePrayers(prefs.getString(PRAYERS, null))
+                        prefs.edit().putString(PRAYERS, encodePrayers(restoreAtBy(current, existing, index) { it.id })).apply()
+                    }
+                },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(t("Delete")) }
             }
         }

@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity() {
     /** A notification or widget tap while the app is open: start over at the linked verse. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == DAILY_LINK) { setIntent(intent); recreate() }
+        if (intent.action == DAILY_LINK || intent.action == CHURCH_LINK) { setIntent(intent); recreate() }
     }
 }
 
@@ -50,6 +51,7 @@ data class Launch(val route: String = Route.TODAY, val reference: String = "", v
     companion object {
         fun from(intent: Intent?): Launch = when {
             intent?.action == DAILY_LINK -> Launch(Route.SCRIPTURE, intent.getStringExtra("reading").orEmpty(), intent.getStringExtra("edition").orEmpty())
+            intent?.action == CHURCH_LINK -> Launch(Route.CHURCH, show = "groups")
             intent?.getStringExtra("open") in Route.all -> Launch(intent!!.getStringExtra("open")!!, intent.getStringExtra("reading").orEmpty(), show = intent.getStringExtra("show").orEmpty())
             else -> Launch()
         }
@@ -98,6 +100,8 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
 
     LaunchedEffect(editions) { if (editions.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { store.pruneOutdated() } } }
     LaunchedEffect(language) { if (language != null) VerseWidget.refresh(context) }
+    // Church news checks stop if the app is force-stopped; set them again when it opens (no-op when already set or off).
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { scheduleChurchCheck(context, restart = false) } } }
 
     var route by rememberSaveable { mutableStateOf(launch.route) }
     var stack by rememberSaveable { mutableStateOf(if (launch.route == Route.TODAY) listOf<String>() else listOf(Route.TODAY)) }
@@ -123,8 +127,21 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
         else -> stack.lastOrNull { it in Route.tabs } ?: Route.TODAY
     }
 
+    // Undo after a delete: a snackbar; pressing Undo puts the item back and re-reads storage everywhere.
+    val snackbars = remember { SnackbarHostState() }
+    val shellScope = rememberCoroutineScope()
+    val offerUndo: (String, () -> Unit) -> Unit = remember {
+        { message, undo ->
+            shellScope.launch {
+                snackbars.currentSnackbarData?.dismiss()
+                val result = snackbars.showSnackbar(message, actionLabel = t("Undo"), duration = SnackbarDuration.Long)
+                if (result == SnackbarResult.ActionPerformed) { undo(); dataVersion++ }
+            }
+        }
+    }
+
     // Re-create the screens when the interface language changes, so every string is read again.
-    key(uiLanguage) { HarmonyTheme(themeMode) {
+    key(uiLanguage) { HarmonyTheme(themeMode) { CompositionLocalProvider(LocalUndo provides offerUndo) {
         if (languages.isNotEmpty() && (languages.none { it.languageTag == language } || choosingLanguage)) {
             ContentLanguageDialog(languages, edition?.languageTag ?: "en", onboarding = languages.none { it.languageTag == language },
                 onDismiss = { choosingLanguage = false }) { tag ->
@@ -132,6 +149,7 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
             }
         }
         Scaffold(
+            snackbarHost = { SnackbarHost(snackbars) },
             topBar = {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -174,7 +192,7 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
                         Route.LYRICS -> LyricsScreen(prefs, songCatalog, selected, languages,
                             onCatalogChanged = { songCatalog = readSongLibrary(prefs) }, onDeleted = ::back, show = launch.show)
                         Route.STUDY -> if (edition != null) StudyScreen(store, edition, editions) { p, ed -> open(Route.SCRIPTURE, p.key, ed.id) }
-                        Route.CHURCH -> ChurchScreen(prefs, songCatalog, store, edition, editions) { target, key, ed -> open(target, key, ed) }
+                        Route.CHURCH -> ChurchScreen(prefs, songCatalog, store, edition, editions, launch.show) { target, key, ed -> open(target, key, ed) }
                         Route.PRAYER -> PrayerJournal(prefs, dataVersion)
                         Route.MEMORY -> MemoryVerses(prefs, store, editions, dataVersion, launch.show)
                         Route.NOTES -> NotesScreen(prefs, editions, dataVersion) { ref, ed -> open(Route.SCRIPTURE, ref, ed) }
@@ -190,7 +208,7 @@ fun DivineHarmonyApp(launch: Launch = Launch()) {
                 }
             }
         }
-    } }
+    } } }
 }
 
 fun readThemeMode(prefs: android.content.SharedPreferences): ThemeMode =

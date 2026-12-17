@@ -55,7 +55,7 @@ fun SettingsScreen(prefs: SharedPreferences, edition: Edition?, languages: List<
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             message = try { val n = withContext(Dispatchers.IO) { Backup.export(context, uri) }; t("Saved a copy with {0} items.", n) }
-            catch (e: Exception) { e.message ?: t("The copy could not be saved.") }
+            catch (e: Exception) { backupFailure(e, t("The copy could not be saved.")) }
         }
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> confirmRestore = uri }
@@ -71,7 +71,7 @@ fun SettingsScreen(prefs: SharedPreferences, edition: Edition?, languages: List<
                 confirmRestore = null
                 scope.launch {
                     message = try { val n = withContext(Dispatchers.IO) { Backup.restore(context, uri) }; onRestored(); t("Restored {0} items.", n) }
-                    catch (e: Exception) { e.message ?: t("The copy could not be restored.") }
+                    catch (e: Exception) { backupFailure(e, t("The copy could not be restored.")) }
                 }
             }) { Text(t("Restore")) } },
             dismissButton = { TextButton(onClick = { confirmRestore = null }) { Text(t("Cancel")) } })

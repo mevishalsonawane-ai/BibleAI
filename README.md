@@ -20,7 +20,7 @@ Telugu, Malayalam, Gujarati and Kannada.
   model it also writes a short answer that cites those passages and flags any citation it didn't retrieve.
 * **Church**: plan the order of service (readings, songs, who leads each part) and follow it step by step.
   Optionally join your church's private group for announcements, events (add them to your calendar), shared prayer
-  requests, and the published service.
+  requests, and the published service, with an optional notification when something new is posted (checked every few hours).
 * **Settings**: language, light or dark appearance, text size, a daily verse reminder, the study model, and
   backup: *Save a copy* and *Restore from a copy*, as well as Android's own backup.
 

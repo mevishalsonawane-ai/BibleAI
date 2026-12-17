@@ -60,6 +60,7 @@ fun addMemoryCard(prefs: SharedPreferences, edition: String, ref: String) {
 @Composable
 fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List<Edition>, dataVersion: Int, show: String = "") {
     val today = LocalDate.now().toEpochDay()
+    val offerUndo = LocalUndo.current
     var cards by remember(dataVersion) { mutableStateOf(decodeCards(prefs.getString(MEMORY, null))) }
     fun save(next: List<MemoryCard>) { cards = next; prefs.edit().putString(MEMORY, encodeCards(next)).apply() }
     val byId = editions.associateBy { it.id }
@@ -114,7 +115,13 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
             (if (c.box >= MASTERED_BOX) t("Learned") else t("Step {0} of {1}", c.box, MASTERED_BOX)) + " · " +
                 (if (c.due <= today) t("due today") else if (c.due - today == 1L) t("next tomorrow") else t("next in {0} days", c.due - today)),
             titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = contentFont(e?.languageTag)),
-            trailing = { TextButton(onClick = { save(cards - c) }) { Text(t("Remove")) } }) {}
+            trailing = { TextButton(onClick = {
+                val index = cards.indexOf(c)
+                save(cards - c)
+                offerUndo(t("Memory verse removed")) {
+                    prefs.edit().putString(MEMORY, encodeCards(restoreAtBy(decodeCards(prefs.getString(MEMORY, null)), c, index) { it.edition + "|" + it.ref })).apply()
+                }
+            }) { Text(t("Remove")) } }) {}
     }
 }
 

@@ -9,7 +9,7 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [x] Swipe left/right between chapters in the reader, with the chapter title animating in (cycle 2)
 - [ ] Interface translations: Tamil, Telugu, Malayalam, Gujarati, Kannada (same `t()` tables + coverage test). Needs native-speaker review of ~520 strings per language; consider asking churches for volunteers.
 - [x] Reading plan reminder: optional daily notification with today's plan reading (cycle 2, inside the daily verse notification)
-- [ ] Church notifications: periodic background check (WorkManager, at most every few hours) for new announcements, events and prayer requests
+- [x] Church notifications: periodic background check (every few hours) for new announcements, events and prayer requests (cycle 4, an inexact alarm instead of WorkManager: no new dependency)
 - [ ] Event RSVP ("I'll come") and a shared "people praying" count on prayer requests (server + app)
 - [ ] Song sets: save an ordered set of songs for a service and present them back to back
 - [x] Presentation: larger/smaller lyric text, tap/swipe and clicker keys (cycle 3)
@@ -17,12 +17,15 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Sermon notes: a notes page per service with linked verses, saved in My notes
 - [x] Verse memory games: fill in the missing word, and put the words in order (cycle 3)
 - [x] Search history and recent searches in the reader (cycle 2)
-- [ ] Undo for deletes (prayers, notes, memory verses): a snackbar with "Undo" as well as the confirm step
-- [ ] Reading plan catch-up: when several days behind, offer to shift the plan so today's reading is next
+- [x] Undo for deletes (prayers, memory verses, personal songs): a snackbar with "Undo" as well as the confirm step (cycle 4)
+- [ ] Reading plan catch-up: when several days behind, offer to shift the plan so today's reading is next. Needs a start date per plan first (plans have none today; record it when a plan is chosen, treat existing progress as on schedule)
 - [ ] Search: match whole words, and an "exact phrase" option
 - [ ] Memory games: a "type the first letter of each word" mode, and count a mistake-free game towards "I knew it"
 - [ ] Song sets from the service plan: present every song in today's service back to back in one presentation
 - [ ] Songs: sort and group by first line / language, and a quick A–Z jump for long personal libraries
+- [ ] Church news: "Mark all read" and a small dot on the Church tab when there are posts you haven't opened
+- [ ] Undo for notes and highlights cleared in the reader, and keep a deleted song's ♥ when it is brought back
+- [ ] Backup: show what a copy holds (notes, plans, songs, date saved) before restoring it
 
 ## Quality
 - [ ] Accessibility pass: TalkBack walkthrough of every screen, 200% font scale, touch targets ≥ 48dp

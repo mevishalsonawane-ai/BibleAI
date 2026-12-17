@@ -130,6 +130,21 @@ class ChurchClient(context: Context) {
     val cachedGroup: Long get() = prefs.getLong("posts-group", -1)
     /** Today refreshes church news at most this often, so switching tabs doesn't hit the network. */
     fun newsIsStale(now: Long) = now - prefs.getLong("posts-fetched", 0L) > 15 * 60_000L
+    /** The posts of the cached group that are new since the reader last saw the list (see [newChurchPosts]); marks them seen. */
+    suspend fun newPosts(): List<ChurchPost> {
+        val group = cachedGroup
+        if (!signedIn || group < 0) return emptyList()
+        val seen = prefs.getLong(CHURCH_SEEN, -1)
+        val list = posts(group)
+        markSeen(list)
+        return newChurchPosts(list, seen, userId)
+    }
+    /** Called when the reader sees the church's posts, so they are not announced again. */
+    fun markSeen(posts: List<ChurchPost>) {
+        val seen = prefs.getLong(CHURCH_SEEN, -1)
+        val latest = latestPostId(posts, seen)
+        if (latest != seen) prefs.edit().putLong(CHURCH_SEEN, latest).apply()
+    }
     suspend fun publish(group: Long, kind: String, title: String, body: String) {
         call("POST", "/v1/groups/$group/posts", JSONObject().put("kind", kind).put("title", title).put("body", body))
     }

@@ -78,6 +78,7 @@ fun LyricsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, id
     var editing by rememberSaveable(song.id) { mutableStateOf(false) }
     var confirmDelete by rememberSaveable(song.id) { mutableStateOf(false) }
     var added by remember(song.id) { mutableStateOf(songInDraft(prefs, song.id)) }
+    val offerUndo = LocalUndo.current
 
     Text(song.title, style = MaterialTheme.typography.headlineMedium, fontFamily = contentFont(song.languageTag))
     if (song.credit.isNotBlank()) Text(song.credit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -100,6 +101,10 @@ fun LyricsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, id
     }
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text(t("Delete “{0}”?", song.title)) },
         text = { Text(t("This removes the song from this phone. Services that list it will show its title only.")) },
-        confirmButton = { TextButton(onClick = { deletePersonalSong(prefs, song.id); confirmDelete = false; onCatalogChanged(); onDeleted() }) { Text(t("Delete song")) } },
+        confirmButton = { TextButton(onClick = {
+            deletePersonalSong(prefs, song.id); confirmDelete = false; onCatalogChanged(); onDeleted()
+            // The saved copy keeps its id, so services that list the song find it again.
+            offerUndo(t("Song deleted")) { savePersonalSong(prefs, song) }
+        }) { Text(t("Delete song")) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(t("Keep song")) } })
 }

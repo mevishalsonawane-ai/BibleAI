@@ -3,6 +3,25 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 4 — 17 Dec 2026
+Reviewed: cycle 3's changes (memory games, presentation controls and sizing, song fixes) and, new this cycle, **backup and storage** (`Backup.kt`, `UserLibrary.kt`, `ScriptureStore.kt`, the Settings backup flow, Android backup rules). Also looked into why the pull-request CI run failed on the last two commits while the push runs passed.
+
+**Review findings (all fixed)**
+1. Backup and restore errors were shown in English even with a Hindi or Marathi interface, and a damaged or hand-edited copy showed a raw parser message (for example “No value for t”). Every backup message now goes through `t()`, damaged entries give “This backup is damaged and could not be restored.”, and system errors fall back to the general message (`backupFailure`).
+2. Restoring read the chosen file whole: picking a large video by mistake could run the phone out of memory and close the app. Copies are now read up to 16 MB (`readBackupText`) and anything larger is refused as “not a Divine Harmony backup”.
+3. Saving a copy to some cloud drives failed, because they do not offer the “wt” (write and truncate) mode. It now falls back to “w”.
+4. Memory verses: “Remove” deleted a verse and its review history with a single tap and no way back (now undoable, below).
+5. CI: the emulator's own launcher sometimes raises an “isn't responding” dialog over and over on first launch; the smoke test gave up after six tries (30 s), which failed the pull-request runs of the last two commits. It now waits up to about two minutes. No app problem was involved: the push runs of the same commits passed.
+Cycle 3 code re-read (memory games, presentation key/tap/swipe handling, visible-height sizing, song parsing) with no new problems found. Bible storage (database install, pruning, cached handles) and the Android backup rules (only `bible_preferences`, never church credentials) checked and fine.
+
+**Enhancements**
+- *Church news notifications*: on the church screen, “Tell me about new posts” (off by default, asks for notification permission on Android 13+). Every few hours, batched by Android and never waking the phone by itself, the app asks the church's own server for posts; new announcements, events, prayer requests and service orders by other members appear as one notification (one post in full, several as a list). Tapping it opens *My church*. Posts already seen on the church screen are not announced; the first check only notes where you are. The setting and the last seen post live in the church account file, which is never backed up. Implemented with an inexact repeating alarm rather than WorkManager, so no new library; re-armed after a restart, an update, or opening the app after a force stop, and cancelled on sign-out.
+- *Undo for deletes*: deleting a prayer, removing a memory verse or deleting one of your own songs shows a snackbar with **Undo** (the confirm step for prayers and songs stays). Undo puts the item back in its place, keeps anything else changed meanwhile, and re-reads storage everywhere.
+
+**Tests added:** `CycleFourTest` (`UndoTest`, `ChurchNewsTest`, `BackupReviewTest`). Screenshots: church news switch, opening from a church notification.
+
+**Left / skipped:** reading plan catch-up needs a start date per plan, which plans do not record yet (roadmap updated). A deleted song's ♥ is not brought back by Undo (roadmap). Tamil, Telugu, Malayalam, Gujarati and Kannada interface translations still wait for native-speaker review.
+
 ## Cycle 3 — 17 Dec 2026
 Reviewed: cycle 2's changes (chapter swipe, recent searches, plan reminder, prayer and memory fixes) and, new this cycle, **songs and presentation** (`SongLibrary.kt`, `WorshipSong.kt`, `PersonalSongs.kt`, `WorshipDisplay.kt`).
 

@@ -29,12 +29,13 @@ dismiss_system_dialog() {
   sleep 2
   adb shell am start -W -n $pkg/.MainActivity >/dev/null
 }
-for attempt in 1 2 3 4 5 6; do
+# A slow emulator can raise the dialog several times while the launcher catches up, so allow a couple of minutes.
+for attempt in $(seq 1 12); do
   adb shell uiautomator dump /sdcard/window.xml >/dev/null && adb pull /sdcard/window.xml "$out/first-launch.xml" >/dev/null
   grep -q 'Divine Harmony' "$out/first-launch.xml" && break
-  [ $attempt = 6 ] && { echo 'First launch did not show Divine Harmony'; exit 1; }
+  [ "$attempt" = 12 ] && { echo 'First launch did not show Divine Harmony'; exit 1; }
   grep -q "isn't responding" "$out/first-launch.xml" && dismiss_system_dialog "$out/first-launch.xml"
-  sleep 5
+  sleep $(( attempt < 6 ? 5 : 10 ))
 done
 
 day=$(( $(date +%s) / 86400 )); d0=$(date +%F); d1=$(date -d yesterday +%F); d2=$(date -d '2 days ago' +%F)
@@ -75,7 +76,7 @@ church() {
   local asha; asha=$(TOKEN= api POST /v1/users '{"name":"Asha Kulkarni"}' | json '["token"]')
   local code; code=$(api POST /v1/groups/$gid/invites | json '["code"]')
   TOKEN=$asha api POST /v1/join "{\"code\":\"$code\"}" >/dev/null
-  printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<string name="server">http://10.0.2.2:8080</string>\n<string name="token">%s</string>\n<long name="user" value="%s" />\n<string name="name">Pastor Thomas</string>\n<long name="posts-group" value="%s" />\n</map>\n' "$TOKEN" "$uid" "$gid" > /tmp/c.xml
+  printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<string name="server">http://10.0.2.2:8080</string>\n<string name="token">%s</string>\n<long name="user" value="%s" />\n<string name="name">Pastor Thomas</string>\n<long name="posts-group" value="%s" />\n<boolean name="notify-posts" value="true" />\n</map>\n' "$TOKEN" "$uid" "$gid" > /tmp/c.xml
   adb push /tmp/c.xml /data/local/tmp/c.xml >/dev/null; adb shell chmod 644 /data/local/tmp/c.xml
   adb shell am force-stop $pkg
   adb shell run-as $pkg sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/c.xml shared_prefs/church_account.xml'"
@@ -117,6 +118,13 @@ if church; then
   prefs en LIGHT '<int name="church-tab" value="1" />'
   shot en-church-live church; sleep 3; adb exec-out screencap -p > "$out/en-church-live.png"
   shot en-today-church today; sleep 3; adb exec-out screencap -p > "$out/en-today-church.png"
+  # Cycle 4: the church news switch (on), and a news notification's tap opening "My church" even when the Service plan tab was last used.
+  shot en-church-news church; sleep 3
+  adb shell input swipe $((sw / 2)) $((sh * 3 / 4)) $((sw / 2)) $((sh / 3)) 300; sleep 2
+  adb exec-out screencap -p > "$out/en-church-news.png"
+  prefs en LIGHT
+  adb shell am start -W -n $pkg/.MainActivity -a org.bibleai.CHURCH_NEWS >/dev/null; sleep 9
+  adb exec-out screencap -p > "$out/en-church-from-notification.png"
 fi
 
 adb logcat -d -b crash > "$out/crashes.txt"
