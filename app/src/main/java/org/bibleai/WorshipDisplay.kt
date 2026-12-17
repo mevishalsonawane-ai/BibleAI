@@ -133,6 +133,10 @@ fun WorshipDisplay(prefs: SharedPreferences, songs: List<WorshipSong>, mode: Str
                         modifier = Modifier.semantics { contentDescription = t("Larger text") },
                         colors = ButtonDefaults.textButtonColors(contentColor = tint)) { Text("A+", style = MaterialTheme.typography.titleLarge) }
                 }
+                // Each slide starts at its top. One scroll state, reset on a slide change: the stage keeps the same
+                // nodes from slide to slide (only texts change), which a presentation clicker can drive quickly.
+                val scroll = rememberScrollState()
+                LaunchedEffect(index) { scroll.scrollTo(0) }
                 // Tap the right side (or swipe left) for the next slide, the left side (or swipe right) for the previous one.
                 var drag by remember { mutableFloatStateOf(0f) }
                 Column(Modifier.weight(1f).fillMaxWidth()
@@ -145,7 +149,7 @@ fun WorshipDisplay(prefs: SharedPreferences, songs: List<WorshipSong>, mode: Str
                             if (step != 0) go(step)
                         }, onDragCancel = { drag = 0f }) { change, amount -> change.consume(); drag += amount }
                     }
-                    .verticalScroll(key(index) { rememberScrollState() }), verticalArrangement = Arrangement.Center) {
+                    .verticalScroll(scroll), verticalArrangement = Arrangement.Center) {
                     Text(slide.text, style = readingStyle(song.languageTag, textSize), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -153,15 +157,18 @@ fun WorshipDisplay(prefs: SharedPreferences, songs: List<WorshipSong>, mode: Str
                     if (songs.size > 1) Text(t("Song {0} of {1}", slide.song + 1, songs.size), color = LocalHarmony.current.onHero.copy(alpha = 0.75f),
                         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
                     Spacer(Modifier.weight(1f))
-                    if (slide.song < songs.lastIndex) TextButton(onClick = { saved = nextSongStart(slides, index) },
-                        colors = ButtonDefaults.textButtonColors(contentColor = LocalHarmony.current.onHero)) { Text(t("Next song")) }
+                    if (songs.size > 1) TextButton(enabled = slide.song < songs.lastIndex, onClick = { saved = nextSongStart(slides, index) },
+                        colors = ButtonDefaults.textButtonColors(contentColor = LocalHarmony.current.onHero,
+                            disabledContentColor = LocalHarmony.current.onHero.copy(alpha = 0.45f))) { Text(t("Next song")) }
                 }
+                // One line under the counter: what comes next at the end of a song, otherwise the gesture hint on the first slide.
                 val following = upNext(slides, index)
-                val faint = LocalHarmony.current.onHero.copy(alpha = 0.75f)
-                if (following != null) Text(t("Next: {0}", songs[following].title), style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = contentFont(songs[following].languageTag), color = faint)
-                else if (index == 0 && slides.size > 1) Text(t("Tap the right side or swipe for the next slide."),
-                    style = MaterialTheme.typography.bodySmall, color = faint)
+                Text(when {
+                    following != null -> t("Next: {0}", songs[following].title)
+                    index == 0 && slides.size > 1 -> t("Tap the right side or swipe for the next slide.")
+                    else -> ""
+                }, style = MaterialTheme.typography.bodyMedium, color = LocalHarmony.current.onHero.copy(alpha = 0.75f),
+                    fontFamily = following?.let { contentFont(songs[it].languageTag) })
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Teal text on the indigo stage was hard to read; light text keeps Close and Previous legible.
                     val onStage = ButtonDefaults.textButtonColors(contentColor = LocalHarmony.current.onHero,
