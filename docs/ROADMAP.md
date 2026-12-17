@@ -19,13 +19,16 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [x] Search history and recent searches in the reader (cycle 2)
 - [x] Undo for deletes (prayers, memory verses, personal songs): a snackbar with "Undo" as well as the confirm step (cycle 4)
 - [ ] Reading plan catch-up: when several days behind, offer to shift the plan so today's reading is next. Needs a start date per plan first (plans have none today; record it when a plan is chosen, treat existing progress as on schedule)
-- [ ] Search: match whole words, and an "exact phrase" option
+- [x] Search: match whole words, and an "exact phrase" option (cycle 5; every word in any order is now the default)
 - [ ] Memory games: a "type the first letter of each word" mode, and count a mistake-free game towards "I knew it"
 - [ ] Song sets from the service plan: present every song in today's service back to back in one presentation
 - [ ] Songs: sort and group by first line / language, and a quick A–Z jump for long personal libraries
-- [ ] Church news: "Mark all read" and a small dot on the Church tab when there are posts you haven't opened
+- [x] Church news: "Mark all read" and a small dot on the Church tab when there are posts you haven't opened (cycle 5: a count on the tab and "New" labels; opening the screen marks all read)
 - [ ] Undo for notes and highlights cleared in the reader, and keep a deleted song's ♥ when it is brought back
 - [ ] Backup: show what a copy holds (notes, plans, songs, date saved) before restoring it
+- [ ] Search: a Hindi/Marathi-aware "similar forms" option (प्रेम also finds प्रेमाने, प्रेमळ) without matching unrelated words
+- [ ] Widget: a second, larger widget with today's reading-plan passage and a "Read" button
+- [ ] Notifications: one settings page listing every notification (daily verse, reading plan, church news) with its time and a test button
 
 ## Quality
 - [ ] Accessibility pass: TalkBack walkthrough of every screen, 200% font scale, touch targets ≥ 48dp

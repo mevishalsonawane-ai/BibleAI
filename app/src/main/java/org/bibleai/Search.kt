@@ -21,7 +21,7 @@ fun searchTerms(query: String, options: SearchOptions): List<String> {
 }
 
 /** A letter, digit, vowel sign or joiner: part of a word. */
-internal fun isWordChar(c: Char): Boolean {
+internal fun isSearchWordChar(c: Char): Boolean {
     if (Character.isLetterOrDigit(c) || c == '\u200C' || c == '\u200D') return true
     val type = Character.getType(c)
     return type == Character.NON_SPACING_MARK.toInt() || type == Character.COMBINING_SPACING_MARK.toInt() ||
@@ -35,8 +35,8 @@ fun occurrences(text: String, term: String, whole: Boolean): List<Int> {
     var i = text.indexOf(term, 0, ignoreCase = true)
     while (i >= 0) {
         val end = i + term.length
-        val wordStart = i == 0 || !isWordChar(text[i - 1]) || !isWordChar(term.first())
-        val wordEnd = end >= text.length || !isWordChar(text[end]) || !isWordChar(term.last())
+        val wordStart = i == 0 || !isSearchWordChar(text[i - 1]) || !isSearchWordChar(term.first())
+        val wordEnd = end >= text.length || !isSearchWordChar(text[end]) || !isSearchWordChar(term.last())
         if (!whole || (wordStart && wordEnd)) out += i
         i = text.indexOf(term, i + 1, ignoreCase = true)
     }

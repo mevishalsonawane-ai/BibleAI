@@ -3,6 +3,25 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 5 — 17 Dec 2026
+Reviewed: cycle 4's changes (church news notifications, undo for deletes, backup fixes) and cycle 3's follow-ups, and, new this cycle, **widget and notifications** (`VerseWidget.kt`, `DailyReading.kt`, `ChurchNews.kt`, how notification and widget taps reach `MainActivity`).
+
+**Review findings (all fixed)**
+1. Tapping the daily verse notification or the widget while the app was already open did not go to the verse. `onNewIntent` was never called (standard launch mode), and where it was, `recreate()` restored the saved screen over the link. The activity is now single top, and a link starts the screens afresh under a new launch key (kept across rotation) instead of recreating; the Bible store is shared so no second set of database handles is opened.
+2. The daily verse reminder stopped for good after Android force-stopped the app (alarms are cleared and nothing set it again until the switch was toggled). It is now set again whenever the app opens; setting it again only replaces the same alarm.
+3. Church news: each check replaced the notification with only the newest posts, so posts announced earlier but not yet opened disappeared from it. A notification now lists every unread post, and is only raised when something arrived since the last one (`postsToAnnounce`; posts stay unread until the church screen is opened, kept apart from “last announced”).
+4. Church news: with notifications blocked, the background check still used the network and quietly marked the posts as seen. It now checks permission and Android's per-app block first and does nothing.
+5. Church news: the notification stayed in the shade after the posts were read in the app; it is now cleared when the church screen loads them.
+Widget refresh (every 3 hours and on a language change, off the main thread) and the reminder receiver's work off the main thread checked and fine. Cycle 4's undo paths (prayers, memory verses, songs) and backup size limit re-read with no new problems.
+
+**Enhancements**
+- *Search options*: a verse now matches when it contains every word you typed, in any order (one word works as before). **Exact phrase** asks for the words together and in order; **Whole words** stops “love” matching “beloved”. Both are remembered. Matching ignores case and works in Hindi and Marathi: vowel signs and joiners count as part of the word, so “देव” does not match “देवाने”. Every matched word is highlighted in the result.
+- *Unread church posts*: the Church tab shows a count of posts by others you have not opened yet (TalkBack reads “2 new posts from your church”), kept current as background checks and Today's refresh bring news. Unread posts are marked “New ·” on the church screen while it is open. Opening the church screen marks them read, so a separate “Mark all read” was not needed.
+
+**Tests added:** `CycleFiveTest` (`SearchOptionsTest`, `ChurchUnreadTest`). Screenshots: search with Whole words, a whole-word search result, the Church tab count.
+
+**Left / skipped:** Song sets and event RSVP are next in line. Tamil, Telugu, Malayalam, Gujarati and Kannada interface translations still wait for native-speaker review.
+
 ## Cycle 4 — 17 Dec 2026
 Reviewed: cycle 3's changes (memory games, presentation controls and sizing, song fixes) and, new this cycle, **backup and storage** (`Backup.kt`, `UserLibrary.kt`, `ScriptureStore.kt`, the Settings backup flow, Android backup rules). Also looked into why the pull-request CI run failed on the last two commits while the push runs passed.
 
