@@ -18,11 +18,11 @@ Cycle 6 re-read: song set slides and next-song logic, the stage keeping the same
 - *A mistake-free game counts as “I knew it”*: after Fill in, Word order or First letters with no mistakes, the verse is counted as known and **Next verse** moves on; after mistakes the reader still chooses “I knew it” or “Not yet”.
 - *Presentation credit line*: each song's writer, source or licence line appears under its first slide (also in song sets), as many churches must display it.
 
-- Found in the screenshots: the smoke test's typing never reached the game (it tapped the field's label, which is not a node of its own, and then pressed Back, which left the memory screen). It now taps the text field itself and photographs the game with the keyboard open.
+- Found in the screenshots: the smoke test's typing never reached the game (it tapped the field's label, which is not a node of its own, and then pressed Back, which left the memory screen). It now taps the text field itself, but the letters typed by `adb shell input text` still do not reach the field in CI (no focus is shown; no error is logged). The game's logic is covered by `FirstLetterGameTest`; the typed screenshot is left in the smoke test to be fixed next cycle.
 
 **Tests added:** `CycleSevenTest` (`FirstLetterGameTest`, `PresentationCreditTest`, `StudyReviewTest`). Screenshots: First letters before and after typing four letters (English), First letters in Marathi; the existing presentation screenshot now shows the credit line.
 
-**Left / skipped:** event RSVP (server and app) is still next in line; it needs a server schema change and was kept for a cycle of its own.
+**Left / skipped:** make the smoke test's typing reach the first-letter field (`en-memory-letters-typed.png` still shows the empty game). Event RSVP (server and app) is still next in line; it needs a server schema change and was kept for a cycle of its own.
 
 ## Cycle 6 — 17 Dec 2026
 Reviewed: cycle 5's changes (search options, unread count on the Church tab, notification and widget link fixes) and cycle 4's church news and undo paths, and, new this cycle, **the Today screen** (`TodayScreen.kt`, the streak, memory, plan and church rows).

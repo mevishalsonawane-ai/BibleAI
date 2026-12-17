@@ -40,6 +40,7 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Accessibility pass: TalkBack walkthrough of every screen, 200% font scale, touch targets ≥ 48dp
 - [ ] Startup performance: Baseline Profile and measuring cold start in CI
 - [ ] Emulator UI tests (Compose test rule) for the reader, plans and prayer journal
+- [ ] Smoke test: typing into the memory first-letter field does not reach it in CI (cycle 7); find out why (focus, IME) and keep the typed screenshot
 - [ ] Split `OfflineReader.kt` and `ChurchScreen.kt` into smaller files
 
 ## Later / needs a decision
