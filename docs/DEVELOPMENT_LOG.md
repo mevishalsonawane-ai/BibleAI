@@ -18,6 +18,8 @@ Cycle 6 re-read: song set slides and next-song logic, the stage keeping the same
 - *A mistake-free game counts as “I knew it”*: after Fill in, Word order or First letters with no mistakes, the verse is counted as known and **Next verse** moves on; after mistakes the reader still chooses “I knew it” or “Not yet”.
 - *Presentation credit line*: each song's writer, source or licence line appears under its first slide (also in song sets), as many churches must display it.
 
+- Found in the screenshots: the smoke test closed the keyboard with Back after typing, which left the memory screen; it now photographs the game with the keyboard open.
+
 **Tests added:** `CycleSevenTest` (`FirstLetterGameTest`, `PresentationCreditTest`, `StudyReviewTest`). Screenshots: First letters before and after typing four letters (English), First letters in Marathi; the existing presentation screenshot now shows the credit line.
 
 **Left / skipped:** event RSVP (server and app) is still next in line; it needs a server schema change and was kept for a cycle of its own.
