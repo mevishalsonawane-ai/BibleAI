@@ -134,8 +134,9 @@ svc='[{&quot;title&quot;:&quot;Opening prayer&quot;},{&quot;title&quot;:&quot;Am
 prefs en LIGHT "<string name=\"service-draft\">$svc</string><string name=\"service-published\">$svc</string><string name=\"lyrics\">Original</string>"
 shot en-church-set church
 shot en-present-set church present-set
-tap_text "Next"; sleep 2; adb exec-out screencap -p > "$out/en-present-set-next.png"
-tap_text "Next song"; sleep 2; adb exec-out screencap -p > "$out/en-present-set-song2.png"
+# Page Down (as a presentation clicker sends): the last slide of the first song, then the second song.
+adb shell input keyevent 93; sleep 2; adb exec-out screencap -p > "$out/en-present-set-next.png"
+adb shell input keyevent 93; sleep 2; adb exec-out screencap -p > "$out/en-present-set-song2.png"
 prefs hi LIGHT '<string name="second-edition">engwebp</string>';  shot hi-today today; shot hi-bible bible
 shot hi-verse-card today card
 prefs mr LIGHT;  shot mr-today today; shot mr-church church; shot mr-settings settings; shot mr-study study

@@ -3,6 +3,24 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 6 — 17 Dec 2026
+Reviewed: cycle 5's changes (search options, unread count on the Church tab, notification and widget link fixes) and cycle 4's church news and undo paths, and, new this cycle, **the Today screen** (`TodayScreen.kt`, the streak, memory, plan and church rows).
+
+**Review findings (all fixed)**
+1. The streak line said “You read today” when the reader had only read *yesterday* (a streak stays alive until the day ends, but the wording assumed today's reading was done). Today now says “You read yesterday. Read today to start a streak.” or “4 days in a row. Read today to keep it going.” until today's reading is recorded (`streakMessage`).
+2. Today counted memory verses from a Bible that is no longer installed, so it said “1 verse to review today” while the memory screen (which skips them since cycle 2) said “All reviewed for today”. Both now count the same verses (`reviewCount`).
+3. With a Bible that lacks today's verse (a missing book or different verse numbering), the verse card stayed blank. It now says “Today’s verse could not be opened.”
+Cycle 5 re-read: search narrowing and matching, the singleTop link handling and launch key, the church preference listener and unread count, the notification permission check. No new problems found. The Today church row (cached posts, refreshed at most every 15 minutes) and the plan row checked and fine.
+
+**Enhancements**
+- *Song sets from the service plan*: the service plan has **Present all N songs**, which presents every song in the service back to back in one presentation (the published order, or the draft before publishing). The stage shows “Song 2 of 3”, the slide number within the song, a **Next song** button to skip the rest of a song, and “Next: …” on a song's last slide so the leader knows what comes. Previous / Next, taps, swipes and clicker keys move across songs. Songs listed by title in older services are found; deleted songs are left out. Single-song presentation is unchanged.
+
+- Found in the screenshots: “Present all N songs” and “Follow the service” were stacked as two loose rows; they now sit side by side and wrap when the labels are long.
+
+**Tests added:** `CycleSixTest` (`SongSetTest`, `TodayReviewTest`). Screenshots: the service plan with the new button, a two-song set (first slide, then Page Down as a clicker sends it: the last slide with “Next:”, the second song).
+
+**Left / skipped:** a separate, named song set saved apart from the service was not built: the service plan already orders songs, and a second list would duplicate it (roadmap note). Event RSVP is next in line.
+
 ## Cycle 5 — 17 Dec 2026
 Reviewed: cycle 4's changes (church news notifications, undo for deletes, backup fixes) and cycle 3's follow-ups, and, new this cycle, **widget and notifications** (`VerseWidget.kt`, `DailyReading.kt`, `ChurchNews.kt`, how notification and widget taps reach `MainActivity`).
 

@@ -11,7 +11,7 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [x] Reading plan reminder: optional daily notification with today's plan reading (cycle 2, inside the daily verse notification)
 - [x] Church notifications: periodic background check (every few hours) for new announcements, events and prayer requests (cycle 4, an inexact alarm instead of WorkManager: no new dependency)
 - [ ] Event RSVP ("I'll come") and a shared "people praying" count on prayer requests (server + app)
-- [ ] Song sets: save an ordered set of songs for a service and present them back to back
+- [x] Song sets: present the songs of a service back to back (cycle 6: the service plan is the set; a separately named set was not needed)
 - [x] Presentation: larger/smaller lyric text, tap/swipe and clicker keys (cycle 3)
 - [ ] Presentation: auto-advance timer, and output to a connected TV via Android's Presentation API
 - [ ] Sermon notes: a notes page per service with linked verses, saved in My notes
@@ -21,7 +21,7 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Reading plan catch-up: when several days behind, offer to shift the plan so today's reading is next. Needs a start date per plan first (plans have none today; record it when a plan is chosen, treat existing progress as on schedule)
 - [x] Search: match whole words, and an "exact phrase" option (cycle 5; every word in any order is now the default)
 - [ ] Memory games: a "type the first letter of each word" mode, and count a mistake-free game towards "I knew it"
-- [ ] Song sets from the service plan: present every song in today's service back to back in one presentation
+- [x] Song sets from the service plan: present every song in today's service back to back in one presentation (cycle 6)
 - [ ] Songs: sort and group by first line / language, and a quick A–Z jump for long personal libraries
 - [x] Church news: "Mark all read" and a small dot on the Church tab when there are posts you haven't opened (cycle 5: a count on the tab and "New" labels; opening the screen marks all read)
 - [ ] Undo for notes and highlights cleared in the reader, and keep a deleted song's ♥ when it is brought back
@@ -29,6 +29,9 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Search: a Hindi/Marathi-aware "similar forms" option (प्रेम also finds प्रेमाने, प्रेमळ) without matching unrelated words
 - [ ] Widget: a second, larger widget with today's reading-plan passage and a "Read" button
 - [ ] Notifications: one settings page listing every notification (daily verse, reading plan, church news) with its time and a test button
+- [ ] Song sets: reorder the songs from the presentation (drag in a list) and remember the slide reached when the presentation is closed by mistake
+- [ ] Today: a “streak saved” reminder in the evening when a streak is alive but today's reading is not done (only if reminders are on)
+- [ ] Presentation: show the song's licence / credit line on its first slide, as many churches must display it
 
 ## Quality
 - [ ] Accessibility pass: TalkBack walkthrough of every screen, 200% font scale, touch targets ≥ 48dp

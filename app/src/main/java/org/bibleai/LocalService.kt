@@ -57,6 +57,7 @@ fun addSongToDraft(prefs: SharedPreferences, song: WorshipSong) {
     prefs.edit().putString("service-draft", encode(items + ServiceItem(title, target = "Lyrics", key = song.id))).apply()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, store: ScriptureStore, edition: Edition?, english: Edition?,
                  show: String = "", open: (ServiceItem) -> Unit) {
@@ -93,14 +94,18 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
     // Every song in the service, presented back to back (the published order, or the draft before publishing).
     val setSongs = serviceSongs(serviceToPresent(published, draft), catalog)
     var presentingSet by rememberSaveable { mutableStateOf(show == "present-set") }
-    if (setSongs.isNotEmpty()) OutlinedButton(onClick = { presentingSet = true }) {
-        Text(if (setSongs.size == 1) t("Present the song") else t("Present all {0} songs", setSongs.size))
-    }
     if (presentingSet && setSongs.isNotEmpty()) WorshipDisplay(prefs, setSongs,
         prefs.getString("lyrics", "Both")?.takeIf { it in lyricModes } ?: "Both") { presentingSet = false }
     val order = published.orEmpty()
+    var following by rememberSaveable { mutableStateOf(false) }
+    // Following the service and presenting its songs sit side by side, wrapping when the labels are long.
+    if (setSongs.isNotEmpty() || (order.isNotEmpty() && !following)) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (order.isNotEmpty() && !following) FilledTonalButton(onClick = { following = true }) { Text(t("Follow the service")) }
+        if (setSongs.isNotEmpty()) OutlinedButton(onClick = { presentingSet = true }) {
+            Text(if (setSongs.size == 1) t("Present the song") else t("Present all {0} songs", setSongs.size))
+        }
+    }
     if (order.isNotEmpty()) {
-        var following by rememberSaveable { mutableStateOf(false) }
         var step by remember(order) { mutableIntStateOf(prefs.getInt("service-step", 0).coerceIn(order.indices)) }
         if (following) {
             val current = order[step]
@@ -123,7 +128,7 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
                     TextButton(onClick = { following = false }) { Text(t("Close")) }
                 }}
             }
-        } else FilledTonalButton(onClick = { following = true }) { Text(t("Follow the service")) }
+        }
     }
     draft.forEachIndexed { index, item ->
         var menu by remember { mutableStateOf(false) }
