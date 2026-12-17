@@ -129,7 +129,11 @@ shot en-memory-fill memory fill
 shot en-memory-order memory order
 # Cycle 7: the first-letter game, before and after typing the first letters of four words (Philippians 4:6), keyboard open.
 shot en-memory-letters memory letters
-tap_text "First letter of the next word"; sleep 2
+# Tap the text field itself (its label is not a node of its own in the window dump).
+adb shell uiautomator dump /sdcard/w.xml >/dev/null && adb pull /sdcard/w.xml /tmp/w.xml >/dev/null
+eb=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' /tmp/w.xml | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' || true)
+if [ -n "$eb" ]; then read -r x1 y1 x2 y2 <<<"$(echo "$eb" | tr -d '[]' | tr ',' ' ')"; adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )); else echo "no text field on the memory screen"; fi
+sleep 2
 adb shell input text "Inba"; sleep 3
 adb exec-out screencap -p > "$out/en-memory-letters-typed.png"
 # Presenting a song: larger text and slide controls; and the lyric mode chosen in Marathi.
