@@ -15,6 +15,8 @@ Cycle 5 re-read: search narrowing and matching, the singleTop link handling and 
 **Enhancements**
 - *Song sets from the service plan*: the service plan has **Present all N songs**, which presents every song in the service back to back in one presentation (the published order, or the draft before publishing). The stage shows “Song 2 of 3”, the slide number within the song, a **Next song** button to skip the rest of a song, and “Next: …” on a song's last slide so the leader knows what comes. Previous / Next, taps, swipes and clicker keys move across songs. Songs listed by title in older services are found; deleted songs are left out. Single-song presentation is unchanged.
 
+- Found in CI: the first Page Down in a presentation closed the app (a Compose error while the stage removed its hint line and swapped its per-slide scroll state). The same elements changed on every first slide change since cycle 3, but no earlier screenshot had turned a slide. The stage now keeps the same elements from slide to slide (only the texts change, and one scroll state is reset to the top), and the smoke test now pages through a set with clicker keys.
+- Found in the screenshots: on the last slide, the disabled Next button disappeared into the indigo stage; it now stays faintly visible.
 - Found in the screenshots: “Present all N songs” and “Follow the service” were stacked as two loose rows; they now sit side by side and wrap when the labels are long.
 
 **Tests added:** `CycleSixTest` (`SongSetTest`, `TodayReviewTest`). Screenshots: the service plan with the new button, a two-song set (first slide, then Page Down as a clicker sends it: the last slide with “Next:”, the second song).

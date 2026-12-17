@@ -176,7 +176,10 @@ fun WorshipDisplay(prefs: SharedPreferences, songs: List<WorshipSong>, mode: Str
                     TextButton(onClick = close, colors = onStage) { Text(t("Close")) }
                     Spacer(Modifier.weight(1f))
                     TextButton(enabled = index > 0, onClick = { go(-1) }, colors = onStage) { Text(t("Previous")) }
-                    Button(enabled = index < slides.lastIndex, onClick = { go(1) }) { Text(t("Next")) }
+                    // On the last slide Next stays visible (but off) instead of fading into the indigo stage.
+                    Button(enabled = index < slides.lastIndex, onClick = { go(1) }, colors = ButtonDefaults.buttonColors(
+                        disabledContainerColor = LocalHarmony.current.onHero.copy(alpha = 0.12f),
+                        disabledContentColor = LocalHarmony.current.onHero.copy(alpha = 0.45f))) { Text(t("Next")) }
                 }
             }
         }
