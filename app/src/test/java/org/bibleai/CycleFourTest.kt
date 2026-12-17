@@ -34,7 +34,7 @@ class UndoTest {
     }
 }
 
-class ChurchNewsTest {
+class ChurchNotificationTest {
     private fun post(id: Long, kind: String = "announcement", author: Long = 7, title: String = "Post $id") =
         ChurchPost(id, kind, title, "", author, "Pastor Thomas", id * 1000)
 
