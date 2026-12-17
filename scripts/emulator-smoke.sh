@@ -118,10 +118,11 @@ prefs en LIGHT "<string name=\"recent-searches\">shepherd"$'\n'"love one another
 <boolean name=\"reminders\" value=\"true\" /><boolean name=\"reminder-plan\" value=\"true\" />"
 shot en-bible-recent-searches bible Search
 shot en-settings-reminders settings
-# Cycle 5: search options. "Whole words" on, then a recent search is run again.
+# Cycle 5: search options. "Whole words" on, then a search typed in and run from the keyboard.
 prefs en LIGHT "<string name=\"recent-searches\">shepherd"$'\n'"love one another</string><boolean name=\"search-whole-words\" value=\"true\" />"
 shot en-bible-search-options bible Search
-tap_text "love one another"; sleep 4
+tap_text "Words in the verse"; sleep 2
+adb shell input text "love%sone%sanother"; adb shell input keyevent 66; sleep 4
 adb exec-out screencap -p > "$out/en-bible-search-whole.png"
 # Memory verse games (cycle 3): fill in the missing words, and put the words in order.
 shot en-memory-fill memory fill
