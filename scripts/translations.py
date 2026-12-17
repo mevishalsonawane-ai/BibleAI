@@ -587,4 +587,14 @@ T = [
 ("Next: {0}", "अगला: {0}", "पुढे: {0}"),
 ("Present the song", "गीत प्रदर्शित करें", "गीत सादर करा"),
 ("Present all {0} songs", "सभी {0} गीत प्रदर्शित करें", "सर्व {0} गीते सादर करा"),
+# Cycle 7: study model import messages, memory first-letter game
+("The selected file could not be opened.", "चुनी गई फ़ाइल खोली नहीं जा सकी।", "निवडलेली फाइल उघडता आली नाही."),
+("This file is not a LiteRT-LM model. Choose a file that ends in .litertlm.", "यह फ़ाइल LiteRT-LM मॉडल नहीं है। ऐसी फ़ाइल चुनें जिसके नाम के अंत में .litertlm हो।", "ही फाइल LiteRT-LM मॉडेल नाही. ज्या फाइलच्या नावाच्या शेवटी .litertlm आहे अशी फाइल निवडा."),
+("There is not enough free space on this phone for this model. Free some space and try again.", "इस फ़ोन पर इस मॉडल के लिए पर्याप्त खाली जगह नहीं है। कुछ जगह खाली करके फिर कोशिश करें।", "या फोनवर या मॉडेलसाठी पुरेशी मोकळी जागा नाही. थोडी जागा मोकळी करून पुन्हा प्रयत्न करा."),
+("First letters", "पहले अक्षर", "पहिली अक्षरे"),
+("Type the first letter of each word of the verse.", "वचन के हर शब्द का पहला अक्षर टाइप करें।", "वचनातील प्रत्येक शब्दाचे पहिले अक्षर टाइप करा."),
+("First letter of the next word", "अगले शब्द का पहला अक्षर", "पुढील शब्दाचे पहिले अक्षर"),
+("Show the next word", "अगला शब्द दिखाएँ", "पुढील शब्द दाखवा"),
+("Counted as known for your review schedule.", "आपकी दोहराई की सूची में इसे याद माना गया है।", "तुमच्या उजळणी वेळापत्रकात हे पाठ झाले असे मोजले आहे."),
+("Next verse", "अगला वचन", "पुढील वचन"),
 ]

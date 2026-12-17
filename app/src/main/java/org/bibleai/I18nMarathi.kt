@@ -551,4 +551,13 @@ internal val marathi: Map<String, String> = mapOf(
     "Next: {0}" to "पुढे: {0}",
     "Present the song" to "गीत सादर करा",
     "Present all {0} songs" to "सर्व {0} गीते सादर करा",
+    "The selected file could not be opened." to "निवडलेली फाइल उघडता आली नाही.",
+    "This file is not a LiteRT-LM model. Choose a file that ends in .litertlm." to "ही फाइल LiteRT-LM मॉडेल नाही. ज्या फाइलच्या नावाच्या शेवटी .litertlm आहे अशी फाइल निवडा.",
+    "There is not enough free space on this phone for this model. Free some space and try again." to "या फोनवर या मॉडेलसाठी पुरेशी मोकळी जागा नाही. थोडी जागा मोकळी करून पुन्हा प्रयत्न करा.",
+    "First letters" to "पहिली अक्षरे",
+    "Type the first letter of each word of the verse." to "वचनातील प्रत्येक शब्दाचे पहिले अक्षर टाइप करा.",
+    "First letter of the next word" to "पुढील शब्दाचे पहिले अक्षर",
+    "Show the next word" to "पुढील शब्द दाखवा",
+    "Counted as known for your review schedule." to "तुमच्या उजळणी वेळापत्रकात हे पाठ झाले असे मोजले आहे.",
+    "Next verse" to "पुढील वचन",
 )

@@ -151,6 +151,10 @@ fun WorshipDisplay(prefs: SharedPreferences, songs: List<WorshipSong>, mode: Str
                     }
                     .verticalScroll(scroll), verticalArrangement = Arrangement.Center) {
                     Text(slide.text, style = readingStyle(song.languageTag, textSize), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    // The song's writer or licence line on its first slide, as many churches must show it. Always present
+                    // (empty on other slides) so the stage keeps the same elements from slide to slide.
+                    Text(slideCredit(slide, song), style = MaterialTheme.typography.bodyMedium,
+                        color = LocalHarmony.current.onHero.copy(alpha = 0.75f), modifier = Modifier.padding(top = 16.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${slide.number + 1} / ${slide.count}", color = LocalHarmony.current.lamp)

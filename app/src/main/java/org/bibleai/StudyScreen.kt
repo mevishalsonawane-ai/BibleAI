@@ -37,7 +37,10 @@ fun StudyScreen(store: ScriptureStore, edition: Edition, editions: List<Edition>
     var input by rememberSaveable { mutableStateOf("") }
     var asked by rememberSaveable(edition.id) { mutableStateOf("") }
     var answer by rememberSaveable(edition.id, asked) { mutableStateOf("") }
-    var failure by remember(asked) { mutableStateOf<String?>(null) }
+    // Whether [answer] is complete (or was stopped by the reader). A generation cut off by turning the phone or
+    // leaving the screen is not: it starts again instead of passing off half an answer as the whole.
+    var finished by rememberSaveable(edition.id, asked) { mutableStateOf(false) }
+    var failure by remember(edition.id, asked) { mutableStateOf<String?>(null) }
     var generating by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
     var modelReady by remember { mutableStateOf(LocalModel.installed(context)) }
@@ -64,12 +67,14 @@ fun StudyScreen(store: ScriptureStore, edition: Edition, editions: List<Edition>
 
         if (modelReady && LocalModel.supportedDevice && result?.isSuccess == true && passages.isNotEmpty()) {
             LaunchedEffect(edition.id, asked) {
-                if (answer.isNotEmpty()) return@LaunchedEffect
+                if (!needsAnswer(finished)) return@LaunchedEffect
+                answer = ""
                 generating = true
                 job = launch {
                     try {
                         LocalModel.answer(context, studyPrompt(asked, edition.language, passages) { edition.books[it]?.first ?: it })
                             .collect { answer = it }
+                        finished = true
                     } catch (e: CancellationException) { throw e }
                     catch (e: Throwable) { failure = t("The study model could not run: {0}. The passages below are still accurate.", e.message ?: e.javaClass.simpleName) }
                     finally { generating = false }
@@ -88,7 +93,7 @@ fun StudyScreen(store: ScriptureStore, edition: Edition, editions: List<Edition>
                         }
                         else -> Text(answer, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = contentFont(edition.languageTag)))
                     }
-                    if (generating && answer.isNotEmpty()) TextButton(onClick = { job?.cancel() }) { Text(t("Stop")) }
+                    if (generating && answer.isNotEmpty()) TextButton(onClick = { finished = true; job?.cancel() }) { Text(t("Stop")) }
                     val cites = citationsIn(answer, passages)
                     if (!generating && cites.any { !it.verified }) Text(
                         t("Not among the passages found, so check before relying on it: ") + cites.filter { !it.verified }.joinToString { it.code },
@@ -121,7 +126,7 @@ fun StudyScreen(store: ScriptureStore, edition: Edition, editions: List<Edition>
     TopicBrowser(store, edition, read)
 
     SectionTitle(t("Study model"))
-    ModelSetup(onChanged = { modelReady = LocalModel.installed(context); answer = "" })
+    ModelSetup(onChanged = { modelReady = LocalModel.installed(context); answer = ""; finished = false })
 }
 
 /** Import, inspect or remove the optional on-device model. Also used from Settings. */
@@ -137,7 +142,7 @@ fun ModelSetup(onChanged: () -> Unit = {}) {
             error = null; copied = 0
             try { LocalModel.import(context, uri) { copied = it }; installed = true; onChanged() }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { error = e.message ?: t("The model could not be imported.") }
+            catch (e: Exception) { error = modelImportMessage(e) }
             finally { copied = -1 }
         }
     }

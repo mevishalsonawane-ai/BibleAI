@@ -20,7 +20,7 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [x] Undo for deletes (prayers, memory verses, personal songs): a snackbar with "Undo" as well as the confirm step (cycle 4)
 - [ ] Reading plan catch-up: when several days behind, offer to shift the plan so today's reading is next. Needs a start date per plan first (plans have none today; record it when a plan is chosen, treat existing progress as on schedule)
 - [x] Search: match whole words, and an "exact phrase" option (cycle 5; every word in any order is now the default)
-- [ ] Memory games: a "type the first letter of each word" mode, and count a mistake-free game towards "I knew it"
+- [x] Memory games: a "type the first letter of each word" mode, and count a mistake-free game towards "I knew it" (cycle 7)
 - [x] Song sets from the service plan: present every song in today's service back to back in one presentation (cycle 6)
 - [ ] Songs: sort and group by first line / language, and a quick A–Z jump for long personal libraries
 - [x] Church news: "Mark all read" and a small dot on the Church tab when there are posts you haven't opened (cycle 5: a count on the tab and "New" labels; opening the screen marks all read)
@@ -31,7 +31,10 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Notifications: one settings page listing every notification (daily verse, reading plan, church news) with its time and a test button
 - [ ] Song sets: reorder the songs from the presentation (drag in a list) and remember the slide reached when the presentation is closed by mistake
 - [ ] Today: a “streak saved” reminder in the evening when a streak is alive but today's reading is not done (only if reminders are on)
-- [ ] Presentation: show the song's licence / credit line on its first slide, as many churches must display it
+- [x] Presentation: show the song's licence / credit line on its first slide, as many churches must display it (cycle 7)
+- [ ] Study: keep the last few questions and answers (on this phone) so a written answer can be read again without waiting for the model
+- [ ] Memory: a short practice of all learned verses (not only the due ones), for before a Sunday school recital
+- [ ] Presentation: a blank (black) slide key, as clickers send, to hide the lyrics between songs
 
 ## Quality
 - [ ] Accessibility pass: TalkBack walkthrough of every screen, 200% font scale, touch targets ≥ 48dp

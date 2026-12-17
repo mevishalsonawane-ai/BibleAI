@@ -1,7 +1,9 @@
 package org.bibleai
 
 import android.content.SharedPreferences
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,7 +76,7 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
     // A verse whose Bible is no longer installed must not block the rest of the queue.
     val due = reviewable(dueCards(cards, today), byId.keys)
     var revealed by rememberSaveable { mutableIntStateOf(0) } // 0 hidden, 1 first letters, 2 full text
-    var game by rememberSaveable { mutableIntStateOf(when (show) { "fill" -> 1; "order" -> 2; else -> 0 }) } // 0 recall, 1 fill in, 2 word order
+    var game by rememberSaveable { mutableIntStateOf(when (show) { "fill" -> 1; "order" -> 2; "letters" -> 3; else -> 0 }) } // 0 recall, 1 fill in, 2 word order, 3 first letters
 
     if (cards.isEmpty()) {
         EmptyState(t("No memory verses yet"), t("In the Bible, tap a verse and choose Learn by heart. Divine Harmony brings it back for review just before you would forget it."))
@@ -91,11 +93,21 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
         val text = verse?.getOrNull()?.joinToString(" ") { it.text }.orEmpty()
         val heading = "${ed.books[book]?.first} ${card.ref.substringAfter(" ")}"
         // Practice: say it from memory, fill in missing words, or put the words in order.
-        Segments(listOf(t("Recall"), t("Fill in"), t("Word order")), game, Modifier.padding(bottom = 12.dp)) { game = it }
+        // Four ways to practise: chips that scroll, so long Hindi and Marathi labels are never cut off.
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(t("Recall"), t("Fill in"), t("Word order"), t("First letters")).forEachIndexed { i, label ->
+                FilterChip(selected = game == i, onClick = { game = i }, label = { Text(label) })
+            }
+        }
         val knew: () -> Unit = { save(cards.map { if (it == card) review(it, true, today) else it }); revealed = 0 }
         val missed: () -> Unit = { save(cards.map { if (it == card) review(it, false, today) else it }); revealed = 0 }
-        val decide: @Composable () -> Unit = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+        // A game finished without a mistake counts as "I knew it"; after mistakes the reader decides.
+        val decide: @Composable (Int) -> Unit = { mistakes ->
+            if (gameCountsAsKnown(mistakes)) Column(Modifier.padding(top = 10.dp)) {
+                Text(t("Counted as known for your review schedule."), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = knew, modifier = Modifier.padding(top = 8.dp)) { Text(t("Next verse")) }
+            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
                 Button(onClick = knew) { Text(t("I knew it")) }
                 TextButton(onClick = missed) { Text(t("Not yet")) }
             }
@@ -104,6 +116,7 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
         when {
             game == 1 && text.isNotBlank() -> ClozeGame(text, ed.languageTag, seed, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
             game == 2 && text.isNotBlank() -> WordOrderGame(text, ed.languageTag, seed, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
+            game == 3 && text.isNotBlank() -> FirstLetterGame(text, ed.languageTag, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
             else -> {
                 MemoryHero(heading, when (revealed) { 0 -> t("Say the verse from memory."); 1 -> firstLetters(text); else -> text }, ed.languageTag, revealed > 0)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {

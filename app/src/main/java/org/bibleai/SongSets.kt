@@ -37,3 +37,7 @@ fun upNext(slides: List<SetSlide>, index: Int): Int? {
     val slide = slides.getOrNull(index) ?: return null
     return if (slide.number == slide.count - 1 && index < slides.lastIndex) slides[index + 1].song else null
 }
+
+/** The credit (writer, source or licence) shown under a song's first slide; empty on its other slides or when it has none. */
+fun slideCredit(slide: SetSlide, song: WorshipSong): String =
+    if (slide.number == 0) song.credit.trim() else ""

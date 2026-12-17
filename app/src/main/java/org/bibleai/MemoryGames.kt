@@ -1,8 +1,10 @@
 package org.bibleai
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -12,8 +14,9 @@ import kotlin.random.Random
 
 /*
  * Memory verse games: "Fill in" blanks out a few words and offers choices for each blank;
- * "Word order" shuffles the verse into tiles to tap back in order. Both are practice: the
- * reader still decides "I knew it" or "Not yet" for the review schedule.
+ * "Word order" shuffles the verse into tiles to tap back in order; "First letters" asks for the first
+ * letter of each word in turn. A game finished with no mistakes counts as "I knew it"; after mistakes the
+ * reader decides "I knew it" or "Not yet" for the review schedule.
  */
 
 private fun isWordChar(c: Char) = c.isLetterOrDigit() ||
@@ -77,6 +80,43 @@ fun shuffledTiles(tiles: List<String>, seed: Int): List<Int> {
 /** True when [tile] may come next after [placed] tiles. Repeated phrases are interchangeable, so text is compared. */
 fun isNextTile(tiles: List<String>, placed: Int, tile: String): Boolean = tiles.getOrNull(placed) == tile
 
+/** The first letter of a word as the reader would type it ("Loved," → "l", "प्रेम" → "प"), or "" for a word with no letters. */
+fun firstLetter(word: String): String = wordKey(word).take(1)
+
+/** The index of the next word to type at or after [from], passing over tokens with no letters (a lone dash). */
+fun nextWordToType(words: List<String>, from: Int): Int {
+    var i = from
+    while (i < words.size && firstLetter(words[i]).isEmpty()) i++
+    return i
+}
+
+/** The viramas of the Indian scripts, which join the next consonant to the one before. */
+private const val viramas = "\u094D\u09CD\u0A4D\u0ACD\u0B4D\u0BCD\u0C4D\u0CCD\u0D4D"
+
+/** The result of typing [typed] in the first-letter game: how many words are now shown, and whether a letter was wrong. */
+data class FirstLetterStep(val shown: Int, val mistake: Boolean)
+
+/**
+ * Takes the letters typed (often one, several when pasted) against the verse, from [shown] words shown so far. Spaces,
+ * punctuation and vowel signs typed on their own are ignored; a wrong letter stops there and counts once. [before] is
+ * the last character of the previous keystroke, so a consonant typed after a virama is not taken for a new word.
+ */
+fun typeFirstLetters(words: List<String>, shown: Int, typed: String, before: Char? = null): FirstLetterStep {
+    var at = nextWordToType(words, shown)
+    for ((i, c) in typed.withIndex()) {
+        if (at >= words.size) break
+        val letter = c.toString().lowercase()
+        // A consonant after a virama belongs to the same letter cluster (प्र is typed as प, ्, र), so only प counts.
+        val previous = if (i > 0) typed[i - 1] else before
+        if (!c.isLetterOrDigit() || (previous != null && previous in viramas)) continue
+        if (letter == firstLetter(words[at])) at = nextWordToType(words, at + 1) else return FirstLetterStep(at, true)
+    }
+    return FirstLetterStep(at, false)
+}
+
+/** A game with no mistakes counts as knowing the verse; with mistakes the reader decides. */
+fun gameCountsAsKnown(mistakes: Int): Boolean = mistakes == 0
+
 fun gameVerdict(mistakes: Int): String = when (mistakes) {
     0 -> t("Well done, no mistakes.")
     1 -> t("Finished with 1 mistake.")
@@ -86,14 +126,14 @@ fun gameVerdict(mistakes: Int): String = when (mistakes) {
 /** Fill in the missing words. [hero] shows the verse in the card; the choices appear below it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ClozeGame(text: String, languageTag: String, seed: Int, hero: @Composable (String) -> Unit, finished: @Composable () -> Unit) {
+fun ClozeGame(text: String, languageTag: String, seed: Int, hero: @Composable (String) -> Unit, finished: @Composable (Int) -> Unit) {
     val words = remember(text) { verseWords(text) }
     val blanks = remember(words, seed) { clozeBlanks(words, seed) }
     var solved by remember(words, seed) { mutableIntStateOf(0) }
     var mistakes by remember(words, seed) { mutableIntStateOf(0) }
     var wrong by remember(words, seed, solved) { mutableStateOf(emptySet<String>()) }
     hero(clozeText(words, blanks, solved))
-    if (blanks.isEmpty()) { finished(); return }
+    if (blanks.isEmpty()) { finished(0); return }
     if (solved < blanks.size) {
         val options = remember(words, seed, solved) { clozeOptions(words, blanks[solved], seed + solved) }
         Text(t("Choose the missing word ({0} of {1})", solved + 1, blanks.size), style = MaterialTheme.typography.titleSmall,
@@ -111,14 +151,14 @@ fun ClozeGame(text: String, languageTag: String, seed: Int, hero: @Composable (S
     } else {
         Text(gameVerdict(mistakes), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 14.dp)
             .semantics { liveRegion = LiveRegionMode.Polite })
-        finished()
+        finished(mistakes)
     }
 }
 
 /** Put the words back in order by tapping the tiles. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WordOrderGame(text: String, languageTag: String, seed: Int, hero: @Composable (String) -> Unit, finished: @Composable () -> Unit) {
+fun WordOrderGame(text: String, languageTag: String, seed: Int, hero: @Composable (String) -> Unit, finished: @Composable (Int) -> Unit) {
     val tiles = remember(text) { orderTiles(verseWords(text)) }
     val order = remember(tiles, seed) { shuffledTiles(tiles, seed) }
     var used by remember(tiles, seed) { mutableStateOf(emptyList<Int>()) }
@@ -143,6 +183,42 @@ fun WordOrderGame(text: String, languageTag: String, seed: Int, hero: @Composabl
     } else {
         Text(gameVerdict(mistakes), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 14.dp)
             .semantics { liveRegion = LiveRegionMode.Polite })
-        finished()
+        finished(mistakes)
+    }
+}
+
+/** Type the first letter of each word in turn; each right letter shows the word. */
+@Composable
+fun FirstLetterGame(text: String, languageTag: String, hero: @Composable (String) -> Unit, finished: @Composable (Int) -> Unit) {
+    val words = remember(text) { verseWords(text) }
+    var shown by remember(words) { mutableIntStateOf(nextWordToType(words, 0)) }
+    var mistakes by remember(words) { mutableIntStateOf(0) }
+    var missed by remember(words) { mutableStateOf(false) }
+    var lastTyped by remember(words) { mutableStateOf<Char?>(null) }
+    hero(if (shown == 0) t("Type the first letter of each word of the verse.")
+         else words.take(shown).joinToString(" ") + if (shown < words.size) " …" else "")
+    if (shown < words.size) {
+        // The field stays empty: each letter typed is taken at once, so the reader sees only the verse growing.
+        OutlinedTextField("", { typed ->
+            val step = typeFirstLetters(words, shown, typed, lastTyped)
+            if (typed.isNotEmpty()) lastTyped = typed.last()
+            shown = step.shown
+            if (step.mistake) mistakes++
+            missed = step.mistake
+        }, Modifier.fillMaxWidth().padding(top = 14.dp), singleLine = true,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+            label = { Text(t("First letter of the next word")) },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = contentFont(languageTag)))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (missed) Text(t("Not that one. Try again."), color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+            else Spacer(Modifier.weight(1f))
+            // For a word the reader cannot recall (or a keyboard without the script): shown, and counted as a mistake.
+            TextButton(onClick = { mistakes++; missed = false; lastTyped = null; shown = nextWordToType(words, shown + 1) }) { Text(t("Show the next word")) }
+        }
+    } else {
+        Text(gameVerdict(mistakes), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 14.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite })
+        finished(mistakes)
     }
 }

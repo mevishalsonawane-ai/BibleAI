@@ -3,6 +3,25 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 7 — 18 Dec 2026
+Reviewed: cycle 6's changes (song sets, Today streak wording and memory count, presentation stage) and cycle 5's search and church unread paths, and, new this cycle, **study and the on-device model** (`StudyScreen.kt`, `StudyLogic.kt`, `LocalModel.kt`, model import in Study and Settings).
+
+**Review findings (all fixed)**
+1. Importing a model showed raw English messages in every language: “This file is not a LiteRT-LM model.”, or a system message such as “write failed: ENOSPC (No space left on device)”. Each failure now has its own message in Hindi, Marathi or English (`modelImportMessage`), and a wrong file says to choose one ending in .litertlm.
+2. A model is often over a gigabyte, and the copy only failed when the phone filled up, near the end and with the phone left full. The size is now checked against the free space first, with 200 MB to spare (`enoughSpaceForModel`).
+3. A written answer cut off by turning the phone or leaving the Study screen came back as if complete: the half answer stayed, with no progress and no Stop. An answer is now marked finished only when the model completes it or the reader presses Stop; otherwise it is written again (`needsAnswer`).
+4. A failed answer's message was kept when the Bible was changed for the same question; it is now cleared with the Bible.
+Cycle 6 re-read: song set slides and next-song logic, the stage keeping the same elements, service songs found by title, streak wording and memory count. No new problems found. Passage retrieval (`study`, parameterised SQL, 12 rows) and citation checking checked and fine.
+
+**Enhancements**
+- *First letters* memory game: type the first letter of each word and the verse appears word by word. Case, punctuation, spaces and vowel signs are ignored, and Hindi/Marathi conjuncts count once (प्र is typed as प whether the keyboard sends it as one cluster or letter by letter). **Show the next word** helps when a word will not come (or the keyboard lacks the script) and counts as a mistake. The four practice modes are now chips that scroll, so Hindi and Marathi labels are never cut off.
+- *A mistake-free game counts as “I knew it”*: after Fill in, Word order or First letters with no mistakes, the verse is counted as known and **Next verse** moves on; after mistakes the reader still chooses “I knew it” or “Not yet”.
+- *Presentation credit line*: each song's writer, source or licence line appears under its first slide (also in song sets), as many churches must display it.
+
+**Tests added:** `CycleSevenTest` (`FirstLetterGameTest`, `PresentationCreditTest`, `StudyReviewTest`). Screenshots: First letters before and after typing four letters (English), First letters in Marathi; the existing presentation screenshot now shows the credit line.
+
+**Left / skipped:** event RSVP (server and app) is still next in line; it needs a server schema change and was kept for a cycle of its own.
+
 ## Cycle 6 — 17 Dec 2026
 Reviewed: cycle 5's changes (search options, unread count on the Church tab, notification and widget link fixes) and cycle 4's church news and undo paths, and, new this cycle, **the Today screen** (`TodayScreen.kt`, the streak, memory, plan and church rows).
 

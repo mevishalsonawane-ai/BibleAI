@@ -33,6 +33,9 @@ fun studyPrompt(question: String, language: String, passages: List<Passage>, boo
     append("Question: ").append(question.trim())
 }
 
+/** A study answer is written (again) unless a complete one, or one the reader stopped, is already on screen. */
+fun needsAnswer(finished: Boolean): Boolean = !finished
+
 data class Citation(val code: String, val verified: Boolean)
 
 private val citationPattern = Regex("""\[([1-3]?[A-Z]{2,3})\s+(\d+):(\d+(?:-\d+)?)]""")

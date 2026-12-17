@@ -14,6 +14,30 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+
+/** Why a model file could not be imported; each has a message in the reader's language ([modelImportMessage]). */
+enum class ModelImportProblem { CANNOT_OPEN, NOT_A_MODEL, NO_SPACE }
+
+class ModelImportException(val problem: ModelImportProblem) : Exception(problem.name)
+
+/** Room kept free beyond the model itself, so the phone is not left completely full. */
+const val MODEL_SPACE_MARGIN = 200L * 1024 * 1024
+
+/** True when a model of [size] bytes (null when the file manager does not say) fits in [free] bytes with a margin to spare. */
+fun enoughSpaceForModel(size: Long?, free: Long): Boolean = size == null || size <= 0 || size + MODEL_SPACE_MARGIN <= free
+
+/** What the reader is told when an import fails: never a raw system message in English. */
+fun modelImportMessage(e: Throwable): String {
+    val problem = (e as? ModelImportException)?.problem
+        ?: if (e is IOException && (e.message.orEmpty().contains("ENOSPC") || e.message.orEmpty().contains("No space left"))) ModelImportProblem.NO_SPACE else null
+    return when (problem) {
+        ModelImportProblem.CANNOT_OPEN -> t("The selected file could not be opened.")
+        ModelImportProblem.NOT_A_MODEL -> t("This file is not a LiteRT-LM model. Choose a file that ends in .litertlm.")
+        ModelImportProblem.NO_SPACE -> t("There is not enough free space on this phone for this model. Free some space and try again.")
+        null -> t("The model could not be imported.")
+    }
+}
 
 /**
  * The optional on-device language model. Nothing is bundled or downloaded by the app:
@@ -38,6 +62,13 @@ object LocalModel {
         val target = file(context)
         target.parentFile?.mkdirs()
         val temp = File(target.parentFile, "import.tmp")
+        // A model is often over a gigabyte: check the space first instead of failing near the end of the copy.
+        val size = runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+            }
+        }.getOrNull()
+        if (!enoughSpaceForModel(size, target.parentFile?.usableSpace ?: 0L)) throw ModelImportException(ModelImportProblem.NO_SPACE)
         var copied = 0L
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
@@ -51,8 +82,8 @@ object LocalModel {
                         progress(copied)
                     }
                 }
-            } ?: error("The selected file could not be opened.")
-            require(looksLikeModel(temp)) { "This file is not a LiteRT-LM model." }
+            } ?: throw ModelImportException(ModelImportProblem.CANNOT_OPEN)
+            if (!looksLikeModel(temp)) throw ModelImportException(ModelImportProblem.NOT_A_MODEL)
             if (!temp.renameTo(target)) { temp.copyTo(target, overwrite = true) }
             copied
         } finally { temp.delete() }

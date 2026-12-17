@@ -127,6 +127,11 @@ adb exec-out screencap -p > "$out/en-bible-search-whole.png"
 # Memory verse games (cycle 3): fill in the missing words, and put the words in order.
 shot en-memory-fill memory fill
 shot en-memory-order memory order
+# Cycle 7: the first-letter game, before and after typing the first letters of four words (Philippians 4:6).
+shot en-memory-letters memory letters
+tap_text "First letter of the next word"; sleep 2
+adb shell input text "Inba"; sleep 2; adb shell input keyevent 4; sleep 2
+adb exec-out screencap -p > "$out/en-memory-letters-typed.png"
 # Presenting a song: larger text and slide controls; and the lyric mode chosen in Marathi.
 shot en-present lyrics present 'Amazing Grace'
 # Cycle 6: a service with two songs presented back to back, and a streak that ran until yesterday.
@@ -142,6 +147,7 @@ shot hi-verse-card today card
 prefs mr LIGHT;  shot mr-today today; shot mr-church church; shot mr-settings settings; shot mr-study study
 shot mr-lyrics lyrics none 'तुझी स्तुती'
 shot mr-memory-order memory order
+shot mr-memory-letters memory letters
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
 prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; shot en-church-groups-dark church
 if church; then

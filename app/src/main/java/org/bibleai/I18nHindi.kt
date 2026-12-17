@@ -551,4 +551,13 @@ internal val hindi: Map<String, String> = mapOf(
     "Next: {0}" to "अगला: {0}",
     "Present the song" to "गीत प्रदर्शित करें",
     "Present all {0} songs" to "सभी {0} गीत प्रदर्शित करें",
+    "The selected file could not be opened." to "चुनी गई फ़ाइल खोली नहीं जा सकी।",
+    "This file is not a LiteRT-LM model. Choose a file that ends in .litertlm." to "यह फ़ाइल LiteRT-LM मॉडल नहीं है। ऐसी फ़ाइल चुनें जिसके नाम के अंत में .litertlm हो।",
+    "There is not enough free space on this phone for this model. Free some space and try again." to "इस फ़ोन पर इस मॉडल के लिए पर्याप्त खाली जगह नहीं है। कुछ जगह खाली करके फिर कोशिश करें।",
+    "First letters" to "पहले अक्षर",
+    "Type the first letter of each word of the verse." to "वचन के हर शब्द का पहला अक्षर टाइप करें।",
+    "First letter of the next word" to "अगले शब्द का पहला अक्षर",
+    "Show the next word" to "अगला शब्द दिखाएँ",
+    "Counted as known for your review schedule." to "आपकी दोहराई की सूची में इसे याद माना गया है।",
+    "Next verse" to "अगला वचन",
 )
