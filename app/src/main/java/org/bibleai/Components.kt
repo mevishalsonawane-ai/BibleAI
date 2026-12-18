@@ -63,14 +63,21 @@ fun NavRow(title: String, detail: String? = null, icon: ImageVector? = null, mod
                 }
                 Spacer(Modifier.width(14.dp))
             }
+            // With a large system font a button beside the text leaves the title one word per line, so it goes below.
+            val below = trailing != null && trailingBelow(androidx.compose.ui.platform.LocalDensity.current.fontScale)
             Column(Modifier.weight(1f)) {
                 Text(title, style = titleStyle)
                 if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (below) Box(Modifier.padding(top = 4.dp)) { trailing!!() }
             }
-            if (trailing != null) trailing() else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
+            if (trailing == null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
+            else if (!below) trailing()
         }
     }
 }
+
+/** A row's button moves under its text from one and a half times the normal system font size. */
+fun trailingBelow(fontScale: Float): Boolean = fontScale >= 1.5f
 
 @Composable
 fun EmptyState(title: String, detail: String, action: (@Composable () -> Unit)? = null) {

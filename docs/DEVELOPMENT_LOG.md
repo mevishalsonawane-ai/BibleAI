@@ -3,6 +3,24 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 11 — 19 Dec 2026
+Reviewed: cycle 10's changes (reader undo, TalkBack verse states, jumping within a chapter, practising the verses missed, a deleted song's ♥) and cycle 9's blank stage and practice round, and, new this cycle, **accessibility** across the app (TalkBack labels, 200% system font, touch targets), with new smoke screenshots at twice the font size in Marathi.
+
+**Review findings (all fixed)**
+1. The two- and three-way switches (Notes / Highlights / Bookmarks, Praying / Answered, Service plan / My church, theme) cut their labels off after one line, mid-word, with a large system font or a long Marathi label. They now wrap to two lines, centred.
+2. In a list row with a button (prayers with “I prayed”, memory verses with Remove, songs with ♥, plan days with a tick), a large system font left the title one word per line beside the button. From 1.5× font size the button now sits under the text (`trailingBelow`).
+3. The order numbers in the service plan and a shared service had a fixed width, so “10” broke onto two lines at a large font; they now grow.
+4. Every song's ♥ button was read by TalkBack as just “Save song”, so in a list there was no telling which song; it now names the song (`songSaveLabel`). A service item's ⋮ menu was read with the item's English title inside a Hindi or Marathi sentence; the title is now translated.
+Cycle 10 re-read: the undo lambdas (they write preferences and the shell re-reads storage), `passageTarget`, the semantics of verses and highlight colours, practice rounds by key. No new problems found. Touch targets: highlight swatches and icon buttons are at least 48 dp (Material's minimum interactive size). Presentation tap zones have Previous/Next keys and buttons for TalkBack users.
+
+**Enhancements**
+- *Copy a verse* in the reader's verse sheet: the verse with its reference and Bible, as “Share as text” sends it (`verseShareText`). Android 13+ confirms the copy itself; older phones show “Verse copied”.
+- *Last practice result* on each verse in “Your verses”: “Last practice: knew it” or “Last practice: missed”, kept on this phone (`memory-practice-v1`, included in backups like every reader preference); removed verses are forgotten.
+
+**Tests added:** `CycleElevenTest` (`VerseCopyTest`, `LastPracticeTest`, `AccessibilityReviewTest`). Screenshots: Notes, the service plan, the prayer journal and Today in Marathi at 2× font size (`mr-large-*`), and “Your verses” with last practice results.
+
+**Left / skipped:** selecting several verses at once in the reader (the rest of that roadmap item); a full TalkBack walkthrough on a device (the roadmap's accessibility item stays open, now with large-font screenshots in CI).
+
 ## Cycle 10 — 18 Dec 2026
 Reviewed: cycle 9's changes (blank stage, practice of all verses, leaving a church, server limits) and cycle 8's responses and First letters field, and, new this cycle, **the reader** (`OfflineReader.kt`: going to a passage, the verse sheet, notes, highlights, Tools, TalkBack).
 

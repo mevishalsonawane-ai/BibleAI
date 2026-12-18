@@ -40,13 +40,17 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Church: pull to refresh, and keep showing the cached posts (marked “offline”) when the server cannot be reached
 - [ ] Church server: let a member delete their account (name and token) from the app, for privacy, after leaving every church
 - [x] Memory: after a practice round, “Practise the ones I missed” instead of the whole round again (cycle 10)
-- [ ] Reader: “Copy” in the verse sheet, and selecting several verses (long press, then tap) to share, highlight or add to the service together
+- [x] Reader: “Copy” in the verse sheet (cycle 11)
+- [ ] Reader: selecting several verses (long press, then tap) to share, copy, highlight or add to the service together
 - [ ] Reader: a “Go to verse” number pad in the passage picker for one-handed use, and remember the last verse reached per chapter
-- [ ] Memory: show on each verse in “Your verses” how it went in the last practice round (knew it / missed)
+- [x] Memory: show on each verse in “Your verses” how it went in the last practice round (knew it / missed) (cycle 11)
 - [ ] Church server: remove expired invite codes, and let an admin archive posts older than a year so the posts list stays short
+- [ ] Memory: “Practise the ones I missed last time” straight from “Your verses”, using the saved last-practice results
+- [ ] Reader: a “reading mode” that hides the top bar and tab bar while scrolling, for more text on small phones
+- [ ] Settings: an in-app text size for the interface (independent of the phone's font size), for older members who keep the phone's default
 
 ## Quality
-- [ ] Accessibility pass: TalkBack walkthrough of every screen, 200% font scale, touch targets ≥ 48dp
+- [ ] Accessibility pass: TalkBack walkthrough of every screen on a device (cycle 11 fixed switch labels, row buttons and number widths at 200% font, named the song and service buttons; CI now screenshots four screens at 2× font)
 - [ ] Startup performance: Baseline Profile and measuring cold start in CI
 - [ ] Emulator UI tests (Compose test rule) for the reader, plans and prayer journal
 - [ ] Smoke test: `adb shell input tap` does not reach chips, list rows or the memory field in CI (cycles 7–8), while search fields work; find out why. Screens are opened with launch extras meanwhile

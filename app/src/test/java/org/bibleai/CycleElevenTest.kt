@@ -63,4 +63,10 @@ class AccessibilityReviewTest {
         assertEquals("“तुझी स्तुती” सहेजें", songSaveLabel("तुझी स्तुती", saved = false))
     }
 
+    @Test fun aRowsButtonGoesUnderItsTextWithALargeFont() {
+        assertFalse(trailingBelow(1f))
+        assertFalse(trailingBelow(1.3f))
+        assertTrue(trailingBelow(1.5f))
+        assertTrue(trailingBelow(2f))
+    }
 }
