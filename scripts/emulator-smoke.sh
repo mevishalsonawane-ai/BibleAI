@@ -145,6 +145,8 @@ adb shell input text "Inba"; sleep 3
 adb exec-out screencap -p > "$out/en-memory-letters-typed.png"
 # Cycle 9: practising every memory verse (not only the due one), without changing the review schedule.
 shot en-memory-practice memory practice
+# Cycle 10: a finished round with one verse missed offers a shorter round of only that verse.
+shot en-memory-practice-missed memory practice-missed
 # Presenting a song: larger text and slide controls; and the lyric mode chosen in Marathi.
 shot en-present lyrics present 'Amazing Grace'
 # Cycle 9: B (as a clicker's "black screen" button sends) blanks the stage; Page Down then brings the same slide back.
@@ -164,6 +166,7 @@ prefs mr LIGHT;  shot mr-today today; shot mr-church church; shot mr-settings se
 shot mr-lyrics lyrics none 'तुझी स्तुती'
 shot mr-memory-order memory order
 shot mr-memory-practice memory practice
+shot mr-memory-practice-missed memory practice-missed
 shot mr-memory-letters memory letters
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
 prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; shot en-church-groups-dark church

@@ -70,6 +70,20 @@ fun addMemoryCard(prefs: SharedPreferences, edition: String, ref: String) {
 /** Every verse whose Bible is installed, in the order they were added: one practice round, as before a recital. */
 fun practiceCards(cards: List<MemoryCard>, installed: Set<String>) = cards.filter { it.edition in installed }
 
+/** How a verse is named in a practice round: the same reference may be learned in two Bibles. */
+fun practiceKey(card: MemoryCard) = card.edition + "|" + card.ref
+
+/**
+ * The verses of a practice round: every installed verse, or only those named in [only] (the ones missed last round),
+ * in the order they were added. A verse removed meanwhile drops out without moving the others.
+ */
+fun practiceRound(cards: List<MemoryCard>, installed: Set<String>, only: List<String>): List<MemoryCard> =
+    practiceCards(cards, installed).let { all -> if (only.isEmpty()) all else all.filter { practiceKey(it) in only } }
+
+/** The button after a round with mistakes: a whole phrase for one verse and for several. */
+fun practiseMissedLabel(missed: Int): String =
+    if (missed == 1) t("Practise the verse I missed") else t("Practise the {0} verses I missed", missed)
+
 /** "Practice · verse 2 of 5" while practising. */
 fun practiceProgress(index: Int, total: Int): String = t("Practice · verse {0} of {1}", index + 1, total)
 
@@ -81,6 +95,7 @@ fun practiceResult(known: Int, total: Int): String = when {
     else -> t("You knew {0} of {1} verses.", known, total)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List<Edition>, dataVersion: Int, show: String = "") {
     val today = LocalDate.now().toEpochDay()
@@ -92,9 +107,15 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
     val due = reviewable(dueCards(cards, today), byId.keys)
     var game by rememberSaveable { mutableIntStateOf(when (show) { "fill" -> 1; "order" -> 2; "letters", "letters-type" -> 3; else -> 0 }) } // 0 recall, 1 fill in, 2 word order, 3 first letters
     // Practice: every verse once, without changing the review schedule. -1 when not practising; the size of the round when done.
-    var practising by rememberSaveable { mutableIntStateOf(if (show == "practice") 0 else -1) }
-    var practiceKnown by rememberSaveable { mutableIntStateOf(0) }
-    val practice = practiceCards(cards, byId.keys)
+    // A link (show = "practice-missed") opens a finished round in which the first verse was missed, used by the smoke test.
+    val missedLink = show == "practice-missed"
+    var practising by rememberSaveable { mutableIntStateOf(when { show == "practice" -> 0; missedLink -> Int.MAX_VALUE; else -> -1 }) }
+    var practiceKnown by rememberSaveable { mutableIntStateOf(if (missedLink) (cards.size - 1).coerceAtLeast(0) else 0) }
+    // The round's verses (empty: all of them) and the ones missed so far, as practiceKey lines, so a rotation keeps them.
+    var roundOnly by rememberSaveable { mutableStateOf("") }
+    var roundMissed by rememberSaveable { mutableStateOf(if (missedLink) cards.firstOrNull()?.let(::practiceKey).orEmpty() else "") }
+    val practice = practiceRound(cards, byId.keys, roundOnly.lines().filter { it.isNotBlank() })
+    fun startPractice(only: String) { roundOnly = only; roundMissed = ""; practising = 0; practiceKnown = 0 }
 
     if (cards.isEmpty()) {
         EmptyState(t("No memory verses yet"), t("In the Bible, tap a verse and choose Learn by heart. Divine Harmony brings it back for review just before you would forget it."))
@@ -112,11 +133,16 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
         val ed = card?.let { byId[it.edition] }
         if (card != null && ed != null) {
             VerseDrill(card, ed, store, game, { game = it }, show == "letters-type", practice = true, key = "p$at",
-                knew = { practiceKnown++; practising = at + 1 }, missed = { practising = at + 1 })
+                knew = { practiceKnown++; practising = at + 1 },
+                missed = { roundMissed = (roundMissed.lines().filter { it.isNotBlank() } + practiceKey(card)).joinToString("\n"); practising = at + 1 })
         } else {
             EmptyState(practiceResult(practiceKnown, practice.size), t("Practice does not change your review schedule."))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                Button(onClick = { practising = 0; practiceKnown = 0 }) { Text(t("Practise again")) }
+            val missed = roundMissed.lines().filter { it.isNotBlank() }.distinct()
+            // After mistakes, a shorter round of only the verses missed; otherwise the whole round again.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                if (missed.isNotEmpty()) Button(onClick = { startPractice(missed.joinToString("\n")) }) { Text(practiseMissedLabel(missed.size)) }
+                if (missed.isEmpty()) Button(onClick = { startPractice(roundOnly) }) { Text(t("Practise again")) }
+                else OutlinedButton(onClick = { startPractice("") }) { Text(t("Practise all verses")) }
                 TextButton(onClick = { practising = -1 }) { Text(t("Done")) }
             }
         }
@@ -131,7 +157,7 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
                 missed = { save(cards.map { if (it == card) review(it, false, today) else it }) })
         } else EmptyState(t("All reviewed for today"), t("Come back tomorrow. Verses return just before you are likely to forget them."))
         if (practice.isNotEmpty()) {
-            OutlinedButton(onClick = { practising = 0; practiceKnown = 0 }, modifier = Modifier.padding(top = 16.dp)) { Text(t("Practise all verses")) }
+            OutlinedButton(onClick = { startPractice("") }, modifier = Modifier.padding(top = 16.dp)) { Text(t("Practise all verses")) }
             Text(t("Before a recital: say every verse once. Your review schedule stays as it is."), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }

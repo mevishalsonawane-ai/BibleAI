@@ -76,6 +76,10 @@ fun savePersonalSong(prefs: SharedPreferences, song: WorshipSong): WorshipSong {
     return saved
 }
 
+/** The saved songs after Undo brings back song [id]: its ♥ comes back too if it had one (deleting drops it). */
+fun favoritesAfterUndo(current: Set<String>, id: String, wasFavorite: Boolean): Set<String> =
+    if (wasFavorite) current + id else current
+
 fun deletePersonalSong(prefs: SharedPreferences, id: String) {
     val entries = personalEntries(prefs)
     entries.remove(id)

@@ -102,9 +102,14 @@ fun LyricsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, id
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text(t("Delete “{0}”?", song.title)) },
         text = { Text(t("This removes the song from this phone. Services that list it will show its title only.")) },
         confirmButton = { TextButton(onClick = {
+            val wasFavorite = song.id in prefs.getStringSet("favorite-songs", emptySet()).orEmpty()
             deletePersonalSong(prefs, song.id); confirmDelete = false; onCatalogChanged(); onDeleted()
-            // The saved copy keeps its id, so services that list the song find it again.
-            offerUndo(t("Song deleted")) { savePersonalSong(prefs, song) }
+            // The saved copy keeps its id, so services that list the song find it again, and its ♥ comes back with it.
+            offerUndo(t("Song deleted")) {
+                savePersonalSong(prefs, song)
+                prefs.edit().putStringSet("favorite-songs",
+                    favoritesAfterUndo(prefs.getStringSet("favorite-songs", emptySet()).orEmpty().toSet(), song.id, wasFavorite)).apply()
+            }
         }) { Text(t("Delete song")) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(t("Keep song")) } })
 }

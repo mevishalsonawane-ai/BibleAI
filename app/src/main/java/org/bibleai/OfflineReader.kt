@@ -28,8 +28,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -55,12 +59,17 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     var bookmarks by remember(ed.id, dataVersion) { mutableStateOf(prefs.getStringSet("marks-${ed.id}", emptySet()).orEmpty().toSet()) }
     var highlights by remember(ed.id, dataVersion) { mutableStateOf(prefs.getStringSet("highlights-${ed.id}", emptySet()).orEmpty().toSet()) }
     var recent by remember(ed.id, dataVersion) { mutableStateOf(prefs.getString("recent-${ed.id}", "").orEmpty().lines().filter { it.isNotBlank() }) }
+    // Counts jumps to a passage, so going to a verse in the chapter already open still scrolls to it.
+    var jumps by rememberSaveable { mutableIntStateOf(0) }
+    val offerUndo = LocalUndo.current
     fun go(key: String) {
+        val target = passageTarget(ed.books, key) ?: return
         recent = (listOf(key) + recent).distinct().take(6)
         prefs.edit().putString("recent-${ed.id}", recent.joinToString("\n")).apply()
-        book = key.substringBefore(" ")
-        chapter = key.substringAfter(" ").substringBefore(":").toInt()
-        label = key.substringAfter(":")
+        book = target.first
+        chapter = target.second
+        label = target.third
+        jumps++
         panel = ""
     }
     // +1 after moving forward, -1 after moving back: decides which way the chapter title slides.
@@ -81,7 +90,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
     val rows = result?.getOrNull().orEmpty()
     val selected = rows.find { it.verse == label } ?: rows.find { overlaps(it.verse, label) } ?: rows.firstOrNull()
     val state = rememberLazyListState()
-    LaunchedEffect(ed.id, book, chapter, rows.size) {
+    LaunchedEffect(ed.id, book, chapter, rows.size, jumps) {
         if (selected != null) state.scrollToItem((rows.indexOf(selected) - 1).coerceAtLeast(0))
     }
     LaunchedEffect(ed.id, selected?.key) { if (selected != null) prefs.edit().putString("position-${ed.id}", selected.key).apply() }
@@ -137,8 +146,17 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                     val current = row == selected
                     val marked = row.key in highlights
                     // The verse text itself stays readable to TalkBack; the click label says what tapping does.
+                    val openVerse = { label = row.verse; panel = "Verse" }
+                    val other = if (second != null) alongside[row.key] else null
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-                        .clickable(onClickLabel = t("Verse options")) { label = row.verse; panel = "Verse" }
+                        .clickable(onClickLabel = t("Verse options")) { openVerse() }
+                        // TalkBack reads the verse (and the second Bible's) and says whether it is highlighted or bookmarked,
+                        // instead of the colour (which it cannot see) and the ◆ sign.
+                        .clearAndSetSemantics {
+                            contentDescription = listOfNotNull("${row.verse} ${row.text}", other).joinToString("\n")
+                            verseState(marked, row.key in bookmarks, current).takeIf { it.isNotEmpty() }?.let { stateDescription = it }
+                            onClick(label = t("Verse options")) { openVerse(); true }
+                        }
                         .padding(vertical = 4.dp)) {
                         if (current) LampBar() else Spacer(Modifier.width(3.dp))
                         Column(Modifier.padding(start = 12.dp, end = 4.dp)) {
@@ -150,7 +168,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                             else append(row.text)
                             if (row.key in bookmarks) withStyle(SpanStyle(color = extras.lamp)) { append("  ◆") }
                         }, style = readingStyle(ed.languageTag, font))
-                        if (second != null) alongside[row.key]?.let { other ->
+                        if (second != null && other != null) {
                             Text(other, style = readingStyle(second.languageTag, (font * 0.82f).toInt()), color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
                         }
@@ -204,11 +222,16 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                         setHighlight(prefs, ed.id, key, i)
                         highlights = highlights + key; colours = highlightColours(prefs.all, ed.id) + (key to i); close()
                     }, shape = androidx.compose.foundation.shape.CircleShape, color = colour, modifier = Modifier.size(40.dp)
-                        .semantics { contentDescription = t("Highlight {0}", t(highlightNames[i])) },
+                        .semantics { contentDescription = t("Highlight {0}", t(highlightNames[i])); selected = chosen },
                         border = if (chosen) androidx.compose.foundation.BorderStroke(3.dp, extras.lamp) else null) {}
                 }
                 if (key in highlights) TextButton(onClick = {
+                    val colour = colours[key] ?: 0
                     setHighlight(prefs, ed.id, key, null); highlights = highlights - key; colours = colours - key; close()
+                    // Undo puts the same colour back, unless the verse has been highlighted again meanwhile.
+                    offerUndo(t("Highlight cleared")) {
+                        if (key !in prefs.getStringSet("highlights-${ed.id}", emptySet()).orEmpty()) setHighlight(prefs, ed.id, key, colour)
+                    }
                 }) { Text(t("Clear")) }
             }
             NavRow(if (key in bookmarks) t("Remove bookmark") else t("Bookmark"), null) {
@@ -242,7 +265,14 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             val key = "note-${ed.id}-${selected.key}"
             var note by rememberSaveable(key) { mutableStateOf(prefs.getString(key, "") ?: "") }
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().heightIn(min = 140.dp), label = { Text(t("Your note")) })
-            Button(onClick = { prefs.edit().apply { if (note.isBlank()) remove(key) else putString(key, note.trim()) }.apply(); close() }) { Text(t("Save note")) }
+            Button(onClick = {
+                val before = prefs.getString(key, null)
+                prefs.edit().apply { if (note.isBlank()) remove(key) else putString(key, note.trim()) }.apply(); close()
+                // Saving an emptied note deletes it: offer it back, unless a new note has been written meanwhile.
+                if (noteDeleted(before, note)) offerUndo(t("Note deleted")) {
+                    restoredNote(prefs.getString(key, null), before)?.let { prefs.edit().putString(key, it).apply() }
+                }
+            }) { Text(t("Save note")) }
         }
         "Parallel" -> if (selected != null) Sheet(t("Compare"), close) {
             val others = editions.filter { it.id != ed.id }
@@ -272,7 +302,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
             }
             Spacer(Modifier.height(12.dp))
             Text(t("Text size"), style = MaterialTheme.typography.titleMedium)
-            Slider(value = font.toFloat(), onValueChange = { font = kotlin.math.round(it).toInt() }, valueRange = 16f..32f, steps = 15,
+            Slider(modifier = Modifier.semantics { contentDescription = t("Text size") }, value = font.toFloat(), onValueChange = { font = kotlin.math.round(it).toInt() }, valueRange = 16f..32f, steps = 15,
                 onValueChangeFinished = { prefs.edit().putInt("reader-size", font).apply() })
             Text(t("In the beginning"), style = readingStyle(ed.languageTag, font))
             SectionTitle(t("Bookmarks"))
@@ -292,6 +322,29 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
         }
     }
 }
+
+/**
+ * Where a reference such as "JHN 3:16" leads in this Bible: book, chapter (kept inside the book) and verse label.
+ * Null for a book this Bible does not have or a reference that cannot be read (a hand-edited or restored copy).
+ */
+fun passageTarget(books: Map<String, Pair<String, Int>>, key: String): Triple<String, Int, String>? {
+    val book = key.substringBefore(" ", "")
+    val count = books[book]?.second ?: return null
+    val chapter = key.substringAfter(" ").substringBefore(":").toIntOrNull() ?: return null
+    if (chapter < 1) return null
+    return Triple(book, chapter.coerceAtMost(count), key.substringAfter(":", "1").ifBlank { "1" })
+}
+
+/** What TalkBack says about a verse besides its text: highlighted, bookmarked, and where the reader is. */
+fun verseState(highlighted: Boolean, bookmarked: Boolean, current: Boolean): String =
+    listOfNotNull(t("Highlighted").takeIf { highlighted }, t("Bookmarked").takeIf { bookmarked }, t("You are here").takeIf { current })
+        .joinToString(", ")
+
+/** Saving an empty note over a written one deletes it. */
+fun noteDeleted(before: String?, saved: String): Boolean = !before.isNullOrBlank() && saved.isBlank()
+
+/** The note Undo writes back: the deleted one, unless a new note has been written since. */
+fun restoredNote(current: String?, deleted: String?): String? = deleted?.takeIf { current.isNullOrBlank() && it.isNotBlank() }
 
 fun editionLabel(ed: Edition) = if (ed.languageTag == "en") "WEB ${if (ed.canon == "Catholic") "Catholic" else ""}".trim() else "IRV"
 

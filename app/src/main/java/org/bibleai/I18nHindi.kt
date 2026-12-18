@@ -615,4 +615,11 @@ internal val hindi: Map<String, String> = mapOf(
     "Practise all verses" to "सभी वचनों का अभ्यास करें",
     "Before a recital: say every verse once. Your review schedule stays as it is." to "पाठ सुनाने से पहले: हर वचन एक बार बोलें। आपकी दोहराने की समय-सारणी वैसी ही रहेगी।",
     "Too many requests from this network. Try again later." to "इस नेटवर्क से बहुत अधिक अनुरोध आए हैं। बाद में फिर कोशिश करें।",
+    "Highlighted" to "हाइलाइट किया हुआ",
+    "Bookmarked" to "बुकमार्क किया हुआ",
+    "You are here" to "आप यहाँ हैं",
+    "Highlight cleared" to "हाइलाइट हटाया गया",
+    "Note deleted" to "नोट हटाया गया",
+    "Practise the verse I missed" to "जो वचन याद नहीं था, उसका अभ्यास करें",
+    "Practise the {0} verses I missed" to "जो {0} वचन याद नहीं थे, उनका अभ्यास करें",
 )

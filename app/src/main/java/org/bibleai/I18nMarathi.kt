@@ -615,4 +615,11 @@ internal val marathi: Map<String, String> = mapOf(
     "Practise all verses" to "सर्व वचनांचा सराव करा",
     "Before a recital: say every verse once. Your review schedule stays as it is." to "पाठांतर सादर करण्यापूर्वी: प्रत्येक वचन एकदा म्हणा. तुमचे उजळणीचे वेळापत्रक तसेच राहील.",
     "Too many requests from this network. Try again later." to "या नेटवर्कवरून खूप विनंत्या आल्या आहेत. नंतर पुन्हा प्रयत्न करा.",
+    "Highlighted" to "हायलाइट केलेले",
+    "Bookmarked" to "बुकमार्क केलेले",
+    "You are here" to "तुम्ही इथे आहात",
+    "Highlight cleared" to "हायलाइट काढले",
+    "Note deleted" to "टीप हटवली",
+    "Practise the verse I missed" to "जे वचन आठवले नाही त्याचा सराव करा",
+    "Practise the {0} verses I missed" to "जी {0} वचने आठवली नाहीत त्यांचा सराव करा",
 )
