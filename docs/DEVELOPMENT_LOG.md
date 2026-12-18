@@ -20,6 +20,8 @@ Cycle 9 re-read: the practice round, the blank stage's key and touch handling, l
 
 **Tests added:** `CycleTenTest` (`ReaderReviewTest`, `ReaderUndoTest`, `PractiseMissedTest`). Screenshots: a finished round with one verse missed, in English and Marathi (`show = practice-missed`).
 
+**CI note:** the first build failed to compile (`selected = chosen` inside `semantics {}` was taken as the reader's selected verse); fixed with `this.selected`. In the green run, the emulator's own *Pixel Launcher isn't responding* dialog appeared over two English reader screenshots after they were taken; the app was not at fault (see cycle 4).
+
 **Left / skipped:** organisers seeing who will come, and Today's “You're coming”, are still next for the church. The reader's verse sheet and notes are not screenshotted, as taps do not reach sheets in CI.
 
 ## Cycle 9 — 18 Dec 2026
