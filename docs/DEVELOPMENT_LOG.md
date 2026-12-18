@@ -3,6 +3,25 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 9 — 18 Dec 2026
+Reviewed: cycle 8's changes (“I'll come” / “I'm praying”, translated server messages, confirmations, capped answers, First letters focus) and cycle 7's games and study fixes, and, new this cycle, **the church server** (`server/`: `Main.kt`, `Model.kt`, `Store.kt`, rate limits and request limits).
+
+**Review findings (all fixed)**
+1. The 64 KB request limit only checked the `Content-Length` header. A body sent in chunks has none, so it was read whole into memory, whatever its size. Such bodies are now refused (411) before they are read (`Policy.refuseBody`); the app always sends the length.
+2. Behind a reverse proxy (which `server/README.md` recommends for HTTPS) every request comes from the proxy's address, so the limit of 20 sign-ups a minute applied to the whole church at once: on a Sunday when many members join, most would be refused. With the new `TRUST_PROXY=true` the limit counts each member's address, taken from the last `X-Forwarded-For` entry (the one the proxy adds; a client cannot choose it).
+3. Starting a church group had no limit: on a server without a creation code, one signed-in device could create groups without end. It is now limited to 10 an hour per address.
+4. A refused request (429) came with no message, so the app said “The church server returned an error (429).” The server now says “Too many requests from this network. Try again later.”, translated in the app.
+5. App, found while checking leaving against the server: after **Leave** the church stayed on screen with a “not a member” error, and its cached news stayed behind: Today kept showing its next event, the Church tab kept its count, and background checks kept asking the server. Leaving (or being removed by an admin, which the server reports as 404) now forgets that church's cached news and shows the churches the reader is still in.
+Cycle 8 re-read: response counts (only active members counted, deleting a post deletes its responses), the optimistic count and its rollback, the carry-over of phone-only prayer marks, confirmations, `readCapped`. No new problems found. Server store (parameterised SQL, one synchronised connection, hashed tokens) checked and fine.
+
+**Enhancements**
+- *Blank stage* in presentations: **Blank screen** on the stage, or B / full stop on a keyboard or clicker (the “black screen” button most clickers send), turns the stage black to hide the lyrics between songs or during prayer. Any slide key, tap or swipe brings the same slide back without moving on, so a leader who forgot the stage was blank does not skip a verse; while blank, the hidden buttons cannot be pressed by mistake.
+- *Practise all verses* on the memory screen: one round through every memory verse (not only the due ones), as before a Sunday school recital, with all four ways to practise. It ends with “You knew 4 of 5 verses.” and **Practise again**; practice never changes the review schedule.
+
+**Tests added:** `CycleNineTest` (`BlankStageTest`, `MemoryPracticeTest`, `ChurchLeaveTest`), server `groupCreationIsRateLimitedAndTooManyRequestsExplained`, `bodiesWithoutALengthAreRefused`, `behindAProxyTheClientAddressComesFromTheProxysHeader`. Screenshots: the stage blanked with B and brought back with Page Down, the practice round in English and Marathi.
+
+**Left / skipped:** organisers seeing *who* said they'll come, and Today showing “You're coming”, are next in line for the church. A member deleting their own account on the server (name and token) is added to the roadmap.
+
 ## Cycle 8 — 18 Dec 2026
 Reviewed: cycle 7's changes (first-letter game, mistake-free games, credit line, study import fixes) and cycle 6's song sets and Today wording, and, new this cycle, **the church client** (`ChurchClient.kt`, `ChurchScreen.kt`, how server answers and errors reach the reader).
 

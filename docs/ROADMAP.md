@@ -33,11 +33,14 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Today: a “streak saved” reminder in the evening when a streak is alive but today's reading is not done (only if reminders are on)
 - [x] Presentation: show the song's licence / credit line on its first slide, as many churches must display it (cycle 7)
 - [ ] Study: keep the last few questions and answers (on this phone) so a written answer can be read again without waiting for the model
-- [ ] Memory: a short practice of all learned verses (not only the due ones), for before a Sunday school recital
-- [ ] Presentation: a blank (black) slide key, as clickers send, to hide the lyrics between songs
+- [x] Memory: a short practice of all learned verses (not only the due ones), for before a Sunday school recital (cycle 9)
+- [x] Presentation: a blank (black) slide key, as clickers send, to hide the lyrics between songs (cycle 9: B / full stop and a Blank screen button)
 - [ ] Church events: let the organiser (author or admin) see *who* said they'll come, for catering and seating; members still see only the count
 - [ ] Today: show “You're coming” and the count on the church event row, and a reminder the evening before an event you said you'd come to
 - [ ] Church: pull to refresh, and keep showing the cached posts (marked “offline”) when the server cannot be reached
+- [ ] Church server: let a member delete their account (name and token) from the app, for privacy, after leaving every church
+- [ ] Memory: after a practice round, “Practise the ones I missed” instead of the whole round again
+- [ ] Church server: remove expired invite codes, and let an admin archive posts older than a year so the posts list stays short
 
 ## Quality
 - [ ] Accessibility pass: TalkBack walkthrough of every screen, 200% font scale, touch targets ≥ 48dp
