@@ -222,7 +222,7 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                         setHighlight(prefs, ed.id, key, i)
                         highlights = highlights + key; colours = highlightColours(prefs.all, ed.id) + (key to i); close()
                     }, shape = androidx.compose.foundation.shape.CircleShape, color = colour, modifier = Modifier.size(40.dp)
-                        .semantics { contentDescription = t("Highlight {0}", t(highlightNames[i])); selected = chosen },
+                        .semantics { contentDescription = t("Highlight {0}", t(highlightNames[i])); this.selected = chosen },
                         border = if (chosen) androidx.compose.foundation.BorderStroke(3.dp, extras.lamp) else null) {}
                 }
                 if (key in highlights) TextButton(onClick = {

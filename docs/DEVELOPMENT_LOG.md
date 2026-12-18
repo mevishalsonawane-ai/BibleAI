@@ -3,6 +3,25 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 10 — 18 Dec 2026
+Reviewed: cycle 9's changes (blank stage, practice of all verses, leaving a church, server limits) and cycle 8's responses and First letters field, and, new this cycle, **the reader** (`OfflineReader.kt`: going to a passage, the verse sheet, notes, highlights, Tools, TalkBack).
+
+**Review findings (all fixed)**
+1. Going to a verse in the chapter already open (a search result, a bookmark, a note, a recent passage or a related reading in the same chapter) marked the verse but did not scroll to it, so it could stay off screen. Each jump now scrolls to the verse, while tapping a verse still does not move the page.
+2. Going to a reference the open Bible cannot read (a chapter that is not a number in a hand-edited or restored copy, or a book this Bible lacks) closed the app. Such references are now ignored and a chapter past the end of a book is kept inside it (`passageTarget`).
+3. TalkBack could not tell which verses are highlighted or bookmarked (only a colour and a ◆ sign show it, and the ◆ was read as “black diamond” in every language). Each verse now reads its number and text (and the second Bible's, when reading alongside) with “Highlighted”, “Bookmarked” or “You are here” in the reader's language (`verseState`).
+4. TalkBack did not say which highlight colour a verse has (only a border shows it); the chosen colour is now read as selected. The text size slider was read without its name; it is now “Text size”.
+Cycle 9 re-read: the practice round, the blank stage's key and touch handling, leaving and the 404 path, the server's proxy-aware limits. No new problems found (a verse removed in the middle of a practice round could make the round skip one; the new rounds are built from the verses' names, see below).
+
+**Enhancements**
+- *Undo in the reader*: clearing a highlight and deleting a note (saving it empty) show a snackbar with **Undo**, which puts back the same colour or the note, unless it was highlighted or written again meanwhile.
+- *A deleted song's ♥ comes back with Undo* (it was dropped with the song).
+- *Practise the verses I missed*: a practice round with mistakes ends with **Practise the 2 verses I missed**, a shorter round of only those verses (the same reference in another Bible counts as a different verse); **Practise all verses** is still there. A round without mistakes offers **Practise again** as before.
+
+**Tests added:** `CycleTenTest` (`ReaderReviewTest`, `ReaderUndoTest`, `PractiseMissedTest`). Screenshots: a finished round with one verse missed, in English and Marathi (`show = practice-missed`).
+
+**Left / skipped:** organisers seeing who will come, and Today's “You're coming”, are still next for the church. The reader's verse sheet and notes are not screenshotted, as taps do not reach sheets in CI.
+
 ## Cycle 9 — 18 Dec 2026
 Reviewed: cycle 8's changes (“I'll come” / “I'm praying”, translated server messages, confirmations, capped answers, First letters focus) and cycle 7's games and study fixes, and, new this cycle, **the church server** (`server/`: `Main.kt`, `Model.kt`, `Store.kt`, rate limits and request limits).
 

@@ -24,7 +24,7 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [x] Song sets from the service plan: present every song in today's service back to back in one presentation (cycle 6)
 - [ ] Songs: sort and group by first line / language, and a quick A–Z jump for long personal libraries
 - [x] Church news: "Mark all read" and a small dot on the Church tab when there are posts you haven't opened (cycle 5: a count on the tab and "New" labels; opening the screen marks all read)
-- [ ] Undo for notes and highlights cleared in the reader, and keep a deleted song's ♥ when it is brought back
+- [x] Undo for notes and highlights cleared in the reader, and keep a deleted song's ♥ when it is brought back (cycle 10)
 - [ ] Backup: show what a copy holds (notes, plans, songs, date saved) before restoring it
 - [ ] Search: a Hindi/Marathi-aware "similar forms" option (प्रेम also finds प्रेमाने, प्रेमळ) without matching unrelated words
 - [ ] Widget: a second, larger widget with today's reading-plan passage and a "Read" button
@@ -39,7 +39,10 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Today: show “You're coming” and the count on the church event row, and a reminder the evening before an event you said you'd come to
 - [ ] Church: pull to refresh, and keep showing the cached posts (marked “offline”) when the server cannot be reached
 - [ ] Church server: let a member delete their account (name and token) from the app, for privacy, after leaving every church
-- [ ] Memory: after a practice round, “Practise the ones I missed” instead of the whole round again
+- [x] Memory: after a practice round, “Practise the ones I missed” instead of the whole round again (cycle 10)
+- [ ] Reader: “Copy” in the verse sheet, and selecting several verses (long press, then tap) to share, highlight or add to the service together
+- [ ] Reader: a “Go to verse” number pad in the passage picker for one-handed use, and remember the last verse reached per chapter
+- [ ] Memory: show on each verse in “Your verses” how it went in the last practice round (knew it / missed)
 - [ ] Church server: remove expired invite codes, and let an admin archive posts older than a year so the posts list stays short
 
 ## Quality
