@@ -94,9 +94,11 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
         val heading = "${ed.books[book]?.first} ${card.ref.substringAfter(" ")}"
         // Practice: say it from memory, fill in missing words, or put the words in order.
         // Four ways to practise: chips that scroll, so long Hindi and Marathi labels are never cut off.
+        // Choosing First letters opens the keyboard at once; opening the screen on it does not.
+        var chosen by remember { mutableStateOf(false) }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(t("Recall"), t("Fill in"), t("Word order"), t("First letters")).forEachIndexed { i, label ->
-                FilterChip(selected = game == i, onClick = { game = i }, label = { Text(label) })
+                FilterChip(selected = game == i, onClick = { game = i; chosen = true }, label = { Text(label) })
             }
         }
         val knew: () -> Unit = { save(cards.map { if (it == card) review(it, true, today) else it }); revealed = 0 }
@@ -116,7 +118,7 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
         when {
             game == 1 && text.isNotBlank() -> ClozeGame(text, ed.languageTag, seed, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
             game == 2 && text.isNotBlank() -> WordOrderGame(text, ed.languageTag, seed, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
-            game == 3 && text.isNotBlank() -> FirstLetterGame(text, ed.languageTag, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
+            game == 3 && text.isNotBlank() -> FirstLetterGame(text, ed.languageTag, chosen, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
             else -> {
                 MemoryHero(heading, when (revealed) { 0 -> t("Say the verse from memory."); 1 -> firstLetters(text); else -> text }, ed.languageTag, revealed > 0)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {

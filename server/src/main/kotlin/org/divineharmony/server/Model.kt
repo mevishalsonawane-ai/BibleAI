@@ -23,6 +23,8 @@ object Policy {
     }
 
     val postKinds = setOf("announcement", "service", "event", "prayer")
+    /** Members may say "I'll come" to an event and "I'm praying" for a prayer request; only the count is shared. */
+    val respondKinds = setOf("event", "prayer")
     const val MAX_NAME = 80
     const val MAX_TITLE = 140
     const val MAX_BODY = 20_000
@@ -39,7 +41,11 @@ object Policy {
 @Serializable data class Member(val userId: Long, val name: String, val role: Role, val status: Status)
 @Serializable data class RoleChange(val role: Role)
 @Serializable data class PostRequest(val kind: String, val title: String, val body: String)
-@Serializable data class Post(val id: Long, val kind: String, val title: String, val body: String, val authorId: Long, val author: String, val createdAt: Long)
+@Serializable data class Post(val id: Long, val kind: String, val title: String, val body: String, val authorId: Long, val author: String, val createdAt: Long,
+                            /** Active members who said they will come (events) or are praying (prayer requests). */
+                            val responses: Int = 0,
+                            /** Whether the member asking is one of them. */
+                            val mine: Boolean = false)
 @Serializable data class ApiError(val error: String)
 
 class ApiException(val status: Int, message: String) : Exception(message)

@@ -142,4 +142,45 @@ class ServerTest {
         assertTrue(Policy.keepsAnAdmin(1, false, null))
         assertFalse(Policy.canPublish(Role.CONTRIBUTOR, Status.PENDING))
     }
+
+    @Test fun membersSayTheyWillComeOrArePraying() = testApplication {
+        val client = api()
+        val pastor = client.register("Pastor Thomas")
+        val asha = client.register("Asha")
+        val ravi = client.register("Ravi")
+        val group: GroupSummary = client.send("POST", "/v1/groups", pastor.token, CreateGroupRequest("St. Mark’s")).body()
+        val invite: Invite = client.send("POST", "/v1/groups/${group.id}/invites", pastor.token).body()
+        client.send("POST", "/v1/join", asha.token, JoinRequest(invite.code))
+        client.send("POST", "/v1/join", ravi.token, JoinRequest(invite.code))
+        client.send("POST", "/v1/groups/${group.id}/members/${asha.id}/approve", pastor.token)
+        val event: Post = client.send("POST", "/v1/groups/${group.id}/posts", pastor.token, PostRequest("event", "Carol service", "{}")).body()
+        val notice: Post = client.send("POST", "/v1/groups/${group.id}/posts", pastor.token, PostRequest("announcement", "Choir", "")).body()
+        assertEquals(0, event.responses)
+        val path = "/v1/groups/${group.id}/posts/${event.id}/response"
+
+        // Saying it twice counts once; each member sees whether they said it.
+        val coming: Post = client.send("PUT", path, asha.token).body()
+        assertEquals(1, coming.responses); assertTrue(coming.mine)
+        client.send("PUT", path, asha.token)
+        val pastorView: Post = client.send("PUT", path, pastor.token).body()
+        assertEquals(2, pastorView.responses); assertTrue(pastorView.mine)
+        val list: List<Post> = client.send("GET", "/v1/groups/${group.id}/posts", asha.token).body()
+        assertEquals(2, list.first { it.id == event.id }.responses)
+        assertTrue(list.first { it.id == event.id }.mine)
+        assertFalse(list.first { it.id == notice.id }.mine)
+
+        // Taking it back, members waiting for approval, other kinds of post, and members who leave.
+        val withdrawn: Post = client.send("DELETE", path, asha.token).body()
+        assertEquals(1, withdrawn.responses); assertFalse(withdrawn.mine)
+        assertEquals(HttpStatusCode.Forbidden, client.send("PUT", path, ravi.token).status)
+        assertEquals(HttpStatusCode.BadRequest, client.send("PUT", "/v1/groups/${group.id}/posts/${notice.id}/response", asha.token).status)
+        assertEquals(HttpStatusCode.NotFound, client.send("PUT", "/v1/groups/${group.id}/posts/9999/response", asha.token).status)
+        client.send("PUT", path, asha.token)
+        client.send("DELETE", "/v1/groups/${group.id}/members/${asha.id}", asha.token)
+        val afterLeaving: List<Post> = client.send("GET", "/v1/groups/${group.id}/posts", pastor.token).body()
+        assertEquals(1, afterLeaving.first { it.id == event.id }.responses)
+
+        // Deleting the post deletes its responses.
+        assertEquals(HttpStatusCode.NoContent, client.send("DELETE", "/v1/groups/${group.id}/posts/${event.id}", pastor.token).status)
+    }
 }

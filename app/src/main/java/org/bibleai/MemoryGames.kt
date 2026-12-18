@@ -6,6 +6,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -189,12 +191,15 @@ fun WordOrderGame(text: String, languageTag: String, seed: Int, hero: @Composabl
 
 /** Type the first letter of each word in turn; each right letter shows the word. */
 @Composable
-fun FirstLetterGame(text: String, languageTag: String, hero: @Composable (String) -> Unit, finished: @Composable (Int) -> Unit) {
+fun FirstLetterGame(text: String, languageTag: String, focus: Boolean, hero: @Composable (String) -> Unit, finished: @Composable (Int) -> Unit) {
     val words = remember(text) { verseWords(text) }
     var shown by remember(words) { mutableIntStateOf(nextWordToType(words, 0)) }
     var mistakes by remember(words) { mutableIntStateOf(0) }
     var missed by remember(words) { mutableStateOf(false) }
     var lastTyped by remember(words) { mutableStateOf<Char?>(null) }
+    // When the reader picks this game (and for each next verse after that), the field takes focus so they can type at once.
+    val field = remember { FocusRequester() }
+    LaunchedEffect(words, focus) { if (focus) runCatching { field.requestFocus() } }
     hero(if (shown == 0) t("Type the first letter of each word of the verse.")
          else words.take(shown).joinToString(" ") + if (shown < words.size) " …" else "")
     if (shown < words.size) {
@@ -205,7 +210,7 @@ fun FirstLetterGame(text: String, languageTag: String, hero: @Composable (String
             shown = step.shown
             if (step.mistake) mistakes++
             missed = step.mistake
-        }, Modifier.fillMaxWidth().padding(top = 14.dp), singleLine = true,
+        }, Modifier.fillMaxWidth().padding(top = 14.dp).focusRequester(field), singleLine = true,
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
             label = { Text(t("First letter of the next word")) },
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = contentFont(languageTag)))

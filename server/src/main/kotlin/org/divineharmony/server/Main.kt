@@ -143,7 +143,7 @@ fun Application.divineHarmony(store: Store, creationCode: String? = null, signUp
                     val me = call.account(); val g = call.longParam("group")
                     val (_, status) = call.member(g, me.id)
                     if (!Policy.canRead(status)) throw ApiException(403, "An admin has not approved you yet.")
-                    call.respond(store.posts(g))
+                    call.respond(store.posts(g, viewer = me.id))
                 }
                 post("/posts") {
                     val me = call.account(); val g = call.longParam("group")
@@ -155,6 +155,20 @@ fun Application.divineHarmony(store: Store, creationCode: String? = null, signUp
                     if (body.body.length > Policy.MAX_BODY) throw ApiException(400, "This post is too long.")
                     call.respond(HttpStatusCode.Created, store.addPost(g, me.id,
                         body.copy(title = clean(body.title, Policy.MAX_TITLE, "Title"), body = body.body.trim())))
+                }
+                // "I'll come" to an event, "I'm praying" for a prayer request: PUT to say so, DELETE to take it back.
+                route("/posts/{post}/response") {
+                    suspend fun ApplicationCall.respondTo(on: Boolean) {
+                        val me = account(); val g = longParam("group"); val postId = longParam("post")
+                        val (_, status) = member(g, me.id)
+                        if (!Policy.canRead(status)) throw ApiException(403, "An admin has not approved you yet.")
+                        val post = store.post(g, postId) ?: throw ApiException(404, "Not found.")
+                        if (post.kind !in Policy.respondKinds) throw ApiException(400, "This post does not take responses.")
+                        store.respond(postId, me.id, on)
+                        respond(store.post(g, postId, me.id)!!)
+                    }
+                    put { call.respondTo(true) }
+                    delete { call.respondTo(false) }
                 }
                 delete("/posts/{post}") {
                     val me = call.account(); val g = call.longParam("group"); val postId = call.longParam("post")

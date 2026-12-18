@@ -19,7 +19,9 @@ data class ChurchGroup(val id: Long, val name: String, val role: String, val sta
     val canPublish get() = active && (role == "ADMIN" || role == "CONTRIBUTOR")
 }
 data class ChurchMember(val userId: Long, val name: String, val role: String, val status: String)
-data class ChurchPost(val id: Long, val kind: String, val title: String, val body: String, val authorId: Long, val author: String, val createdAt: Long)
+data class ChurchPost(val id: Long, val kind: String, val title: String, val body: String, val authorId: Long, val author: String, val createdAt: Long,
+                      /** Members coming to an event or praying for a request; null when the server does not count them. */
+                      val responses: Int? = null, val mine: Boolean = false)
 data class ChurchInvite(val code: String, val expiresAt: Long)
 
 /** Event posts carry their details as JSON in the post body. */
@@ -32,12 +34,14 @@ fun decodeEvent(body: String): ChurchEvent? = runCatching {
 
 fun encodePosts(posts: List<ChurchPost>): String = JSONArray().apply {
     posts.forEach { put(JSONObject().put("id", it.id).put("kind", it.kind).put("title", it.title).put("body", it.body)
-        .put("authorId", it.authorId).put("author", it.author).put("createdAt", it.createdAt)) }
+        .put("authorId", it.authorId).put("author", it.author).put("createdAt", it.createdAt)
+        .apply { it.responses?.let { n -> put("responses", n).put("mine", it.mine) } }) }
 }.toString()
 
 fun decodePosts(json: String?): List<ChurchPost> = if (json.isNullOrBlank()) emptyList() else JSONArray(json).let { a ->
     (0 until a.length()).map { a.getJSONObject(it) }.map {
-        ChurchPost(it.getLong("id"), it.getString("kind"), it.getString("title"), it.getString("body"), it.getLong("authorId"), it.getString("author"), it.getLong("createdAt")) }
+        ChurchPost(it.getLong("id"), it.getString("kind"), it.getString("title"), it.getString("body"), it.getLong("authorId"), it.getString("author"), it.getLong("createdAt"),
+            if (it.has("responses")) it.getInt("responses") else null, it.optBoolean("mine")) }
 }
 
 /** What Today shows from the church: the next upcoming event, else the newest announcement. */
@@ -70,7 +74,7 @@ class ChurchClient(context: Context) {
     val signedIn get() = server != null && prefs.getString("token", null) != null
 
     private fun parseError(code: Int, body: String) = ChurchException(
-        runCatching { JSONObject(body).getString("error") }.getOrNull() ?: when (code) {
+        runCatching { serverMessage(JSONObject(body).getString("error")) }.getOrNull() ?: when (code) {
             401 -> t("This phone is no longer signed in to your church.")
             403 -> t("You don’t have permission to do that.")
             404 -> t("Not found on the church server.")
@@ -89,7 +93,7 @@ class ChurchClient(context: Context) {
             try {
                 if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray()) }
                 val code = connection.responseCode
-                val text = (if (code < 400) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val text = (if (code < 400) connection.inputStream else connection.errorStream)?.use { readCapped(it) }.orEmpty()
                 if (code >= 400) throw parseError(code, text)
                 // A wrong address or a Wi-Fi sign-in page answers with HTML, not our JSON.
                 if (!looksLikeJson(text)) throw ChurchException(t("This address is not a Divine Harmony church server."))
@@ -157,6 +161,9 @@ class ChurchClient(context: Context) {
     suspend fun publish(group: Long, kind: String, title: String, body: String) {
         call("POST", "/v1/groups/$group/posts", JSONObject().put("kind", kind).put("title", title).put("body", body))
     }
+    /** Says "I'll come" / "I'm praying" ([on]) or takes it back; returns the post with the server's new count. */
+    suspend fun respond(group: Long, post: Long, on: Boolean): ChurchPost =
+        decodePosts("[" + call(if (on) "PUT" else "DELETE", "/v1/groups/$group/posts/$post/response") + "]").first()
     suspend fun deletePost(group: Long, post: Long) { call("DELETE", "/v1/groups/$group/posts/$post") }
 
     private fun group(o: JSONObject) = ChurchGroup(o.getLong("id"), o.getString("name"), o.getString("role"), o.getString("status"))

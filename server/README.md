@@ -41,3 +41,4 @@ Every rule is checked on the server (`Policy` in `Model.kt`); the app only refle
 | DELETE | `/v1/groups/{g}/members/{u}` | admin, or yourself to leave |
 | GET/POST | `/v1/groups/{g}/posts` | read: members; publish: contributors and admins |
 | DELETE | `/v1/groups/{g}/posts/{p}` | admin or author |
+| PUT/DELETE | `/v1/groups/{g}/posts/{p}/response` | approved members: “I’ll come” to an event, “I’m praying” for a prayer request (only the count is shared) |

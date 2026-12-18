@@ -15,6 +15,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -33,6 +37,9 @@ fun ChurchScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, st
         open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition)
     } else ChurchGroups(prefs) { item -> open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition) }
 }
+
+/** A question asked before something that cannot be undone, with the button that does it. */
+private class Confirm(val question: String, val action: String, val run: () -> Unit)
 
 /** Runs a church-server call, reporting failures in the screen's own words. */
 private class Busy {
@@ -53,7 +60,10 @@ private fun ChurchGroups(prefs: SharedPreferences, openItem: (ServiceItem) -> Un
     fun act(block: suspend () -> Unit): Any = scope.launch {
         busy.running = true; busy.error = null
         try { block() } catch (e: CancellationException) { throw e }
-        catch (e: ChurchException) { busy.error = e.message } catch (e: Exception) { busy.error = t("Something went wrong: {0}", e.message) }
+        catch (e: ChurchException) { busy.error = e.message }
+        // An answer that is not the church server's JSON (a proxy page, a different service at that address).
+        catch (e: org.json.JSONException) { busy.error = t("This address is not a Divine Harmony church server.") }
+        catch (e: Exception) { busy.error = t("Something went wrong: {0}", e.message) }
         finally { busy.running = false }
     }
     LaunchedEffect(signedIn, refresh) { if (signedIn) act { groups = client.groups() } }
@@ -138,10 +148,30 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
     var composing by rememberSaveable { mutableStateOf<String?>(null) }
     var viewing by remember { mutableStateOf<ChurchPost?>(null) }
     var following by remember { mutableStateOf<ChurchPost?>(null) }
+    // Deleting a post, removing someone and leaving the church cannot be undone, so each asks first.
+    var confirm by remember { mutableStateOf<Confirm?>(null) }
+    val praying = remember { mutableStateOf(prefs.getStringSet("praying-posts", emptySet()).orEmpty()) }
+    fun respond(post: ChurchPost, on: Boolean) {
+        val before = posts
+        posts = replacePost(posts, withResponse(post, on)); viewing = viewing?.let { if (it.id == post.id) withResponse(it, on) else it }
+        act {
+            try {
+                val updated = client.respond(group.id, post.id, on)
+                posts = replacePost(posts, updated); viewing = viewing?.let { if (it.id == updated.id) updated else it }
+            } catch (e: Exception) { posts = before; viewing = viewing?.let { v -> before.firstOrNull { it.id == v.id } ?: v }; throw e }
+        }
+    }
     // Posts newer than this were unread when the screen opened; they are marked "New" while it stays open.
     val seenAtOpen = remember(group.id) { client.seenPost }
     LaunchedEffect(group.id, reload) { act {
         posts = client.posts(group.id).also(client::markSeen); clearChurchNotification(context); members = client.members(group.id)
+        // Prayers marked "I will pray" on this phone before the server counted them are counted once, then forgotten here.
+        val carry = prayersToCarryOver(posts, praying.value)
+        if (carry.isNotEmpty()) {
+            carry.forEach { posts = replacePost(posts, client.respond(group.id, it.id, true)) }
+            praying.value = praying.value - carry.map { "${it.id}" }.toSet()
+            prefs.edit().putStringSet("praying-posts", praying.value).apply()
+        }
     } }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
@@ -160,14 +190,16 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
     SectionTitle(t("From your church"))
     ChurchNewsSwitch()
     if (posts.isEmpty() && !busy.running) Text(t("Nothing posted yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val praying = remember { mutableStateOf(prefs.getStringSet("praying-posts", emptySet()).orEmpty()) }
     posts.forEach { post ->
         val event = if (post.kind == "event") decodeEvent(post.body) else null
         val detail = when (post.kind) {
             "service" -> t("Service order from {0}", post.author)
             "event" -> listOfNotNull(event?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Ui.locale).format(Date(it.startsAt)) },
-                event?.place?.takeIf { it.isNotBlank() }).joinToString(" · ")
-            "prayer" -> t("Prayer request from {0}", post.author) + if ("${post.id}" in praying.value) t(" · you are praying") else ""
+                event?.place?.takeIf { it.isNotBlank() }, post.responses?.let { responseSummary("event", it, post.mine) }).joinToString(" · ")
+            "prayer" -> t("Prayer request from {0}", post.author) + when {
+                takesResponses(post) -> responseSummary("prayer", post.responses ?: 0, post.mine)?.let { " · $it" }.orEmpty()
+                "${post.id}" in praying.value -> t(" · you are praying")
+                else -> "" }
             else -> post.body.take(160) + " — ${post.author}"
         }
         val fresh = seenAtOpen >= 0 && post.id > seenAtOpen && post.authorId != client.userId
@@ -175,7 +207,9 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
             "service" -> Icons.AutoMirrored.Outlined.EventNote; "event" -> Icons.Outlined.Event
             "prayer" -> Icons.Outlined.VolunteerActivism; else -> Icons.Outlined.Campaign },
             trailing = if (group.admin || post.authorId == client.userId) ({
-                TextButton(onClick = { act { client.deletePost(group.id, post.id); reload++ } }) { Text(t("Delete")) }
+                TextButton(onClick = { confirm = Confirm(t("Delete “{0}” for everyone in {1}?", post.title, group.name), t("Delete")) {
+                    act { client.deletePost(group.id, post.id); reload++ } } },
+                    modifier = Modifier.semantics { contentDescription = t("Delete {0}", post.title) }) { Text(t("Delete")) }
             }) else null) { if (post.kind == "service") following = post else viewing = post }
     }
 
@@ -198,7 +232,15 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
             } else Text(post.body.ifBlank { " " }, style = MaterialTheme.typography.bodyLarge)
             Text(t("Posted by {0} · {1}", post.author, DateFormat.getDateInstance(DateFormat.MEDIUM, Ui.locale).format(Date(post.createdAt))),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-            if (post.kind == "prayer") {
+            if (takesResponses(post)) {
+                responseSummary(post.kind, post.responses ?: 0, post.mine)?.let {
+                    Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(top = 12.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                val label = responseAction(post.kind, post.mine)
+                if (post.mine) OutlinedButton(enabled = !busy.running, modifier = Modifier.padding(top = 8.dp), onClick = { respond(post, false) }) { Text(label) }
+                else FilledTonalButton(enabled = !busy.running, modifier = Modifier.padding(top = 8.dp), onClick = { respond(post, true) }) { Text(label) }
+            } else if (post.kind == "prayer") {
                 val mine = "${post.id}" in praying.value
                 FilledTonalButton(enabled = !mine, modifier = Modifier.padding(top = 8.dp), onClick = {
                     praying.value = praying.value + "${post.id}"
@@ -242,7 +284,7 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
     }
     members.sortedBy { it.status != "PENDING" }.forEach { m ->
         var menu by remember(m.userId) { mutableStateOf(false) }
-        NavRow(m.name, if (m.status == "PENDING") t("Asked to join") else m.role.lowercase().replaceFirstChar { it.uppercase() },
+        NavRow(m.name, if (m.status == "PENDING") t("Asked to join") else roleLabel(m.role),
             trailing = when {
                 group.admin && m.status == "PENDING" -> ({
                     Row { TextButton(onClick = { act { client.approve(group.id, m.userId); reload++ } }) { Text(t("Approve")) }
@@ -256,15 +298,23 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
                                 DropdownMenuItem(text = { Text(label) }, enabled = role != m.role,
                                     onClick = { menu = false; act { client.setRole(group.id, m.userId, role); reload++ } })
                             }
-                            DropdownMenuItem(text = { Text(t("Remove from church")) }, onClick = { menu = false; act { client.remove(group.id, m.userId); reload++ } })
+                            DropdownMenuItem(text = { Text(t("Remove from church")) }, onClick = { menu = false
+                                confirm = Confirm(t("Remove {0} from {1}? They will need a new invite to join again.", m.name, group.name), t("Remove")) {
+                                    act { client.remove(group.id, m.userId); reload++ } } })
                         }
                     }
                 })
                 else -> ({})
             }) {}
     }
-    if (!group.admin) TextButton(onClick = { act { client.remove(group.id, client.userId); reload++ } }, modifier = Modifier.padding(top = 8.dp)) {
+    if (!group.admin) TextButton(onClick = { confirm = Confirm(t("Leave {0}? You will need a new invite to join again.", group.name), t("Leave")) {
+        act { client.remove(group.id, client.userId); reload++ } } }, modifier = Modifier.padding(top = 8.dp)) {
         Text(t("Leave {0}", group.name))
+    }
+    confirm?.let { c ->
+        AlertDialog(onDismissRequest = { confirm = null }, text = { Text(c.question, style = MaterialTheme.typography.bodyLarge) },
+            confirmButton = { TextButton(onClick = { confirm = null; c.run() }) { Text(c.action) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(t("Cancel")) } })
     }
 
     composing?.let { kind ->

@@ -85,6 +85,16 @@ church() {
   local asha; asha=$(TOKEN= api POST /v1/users '{"name":"Asha Kulkarni"}' | json '["token"]')
   local code; code=$(api POST /v1/groups/$gid/invites | json '["code"]')
   TOKEN=$asha api POST /v1/join "{\"code\":\"$code\"}" >/dev/null
+  # Cycle 8: an approved member is coming to the event and praying; the pastor is coming too.
+  local ravi; ravi=$(TOKEN= api POST /v1/users '{"name":"Ravi Pawar"}'); local rtoken rid
+  rtoken=$(echo "$ravi" | json '["token"]'); rid=$(echo "$ravi" | json '["id"]')
+  TOKEN=$rtoken api POST /v1/join "{\"code\":\"$code\"}" >/dev/null
+  api POST /v1/groups/$gid/members/$rid/approve >/dev/null
+  for p in $(api GET /v1/groups/$gid/posts | python3 -c "import json,sys; print(' '.join(str(p['id']) for p in json.load(sys.stdin) if p['kind'] in ('event','prayer')))"); do
+    TOKEN=$rtoken api PUT /v1/groups/$gid/posts/$p/response >/dev/null
+  done
+  local ev; ev=$(api GET /v1/groups/$gid/posts | python3 -c "import json,sys; print([p['id'] for p in json.load(sys.stdin) if p['kind']=='event'][0])")
+  api PUT /v1/groups/$gid/posts/$ev/response >/dev/null
   printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<string name="server">http://10.0.2.2:8080</string>\n<string name="token">%s</string>\n<long name="user" value="%s" />\n<string name="name">Pastor Thomas</string>\n<long name="posts-group" value="%s" />\n<boolean name="notify-posts" value="true" />\n</map>\n' "$TOKEN" "$uid" "$gid" > /tmp/c.xml
   adb push /tmp/c.xml /data/local/tmp/c.xml >/dev/null; adb shell chmod 644 /data/local/tmp/c.xml
   adb shell am force-stop $pkg
@@ -129,11 +139,8 @@ shot en-memory-fill memory fill
 shot en-memory-order memory order
 # Cycle 7: the first-letter game, before and after typing the first letters of four words (Philippians 4:6), keyboard open.
 shot en-memory-letters memory letters
-# Tap the text field itself (its label is not a node of its own in the window dump).
-adb shell uiautomator dump /sdcard/w.xml >/dev/null && adb pull /sdcard/w.xml /tmp/w.xml >/dev/null
-eb=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' /tmp/w.xml | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' || true)
-if [ -n "$eb" ]; then read -r x1 y1 x2 y2 <<<"$(echo "$eb" | tr -d '[]' | tr ',' ' ')"; adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )); else echo "no text field on the memory screen"; fi
-sleep 2
+# Choosing "First letters" (rather than opening the screen on it) gives the field focus and opens the keyboard.
+tap_text "First letters"; sleep 3
 adb shell input text "Inba"; sleep 3
 adb exec-out screencap -p > "$out/en-memory-letters-typed.png"
 # Presenting a song: larger text and slide controls; and the lyric mode chosen in Marathi.
@@ -157,6 +164,12 @@ prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; s
 if church; then
   prefs en LIGHT '<int name="church-tab" value="1" />'
   shot en-church-live church; sleep 3; adb exec-out screencap -p > "$out/en-church-live.png"
+  # Cycle 8: the event sheet with "You and 1 other are coming", then "I will pray" on the prayer request.
+  shot en-church-event church; sleep 3; tap_text "Christmas carol service"; sleep 3
+  adb exec-out screencap -p > "$out/en-church-event.png"
+  adb shell input keyevent 4; sleep 2
+  tap_text "Healing for Uncle Joseph"; sleep 3; tap_text "I will pray"; sleep 4
+  adb exec-out screencap -p > "$out/en-church-praying.png"
   shot en-today-church today; sleep 3; adb exec-out screencap -p > "$out/en-today-church.png"
   # Cycle 4: the church news switch (on), and a news notification's tap opening "My church" even when the Service plan tab was last used.
   shot en-church-news church; sleep 3

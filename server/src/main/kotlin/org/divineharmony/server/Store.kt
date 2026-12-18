@@ -23,6 +23,7 @@ class Store(url: String, private val clock: () -> Long = System::currentTimeMill
             s.execute("CREATE TABLE IF NOT EXISTS memberships(group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), role TEXT NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(group_id, user_id))")
             s.execute("CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE, created_by INTEGER NOT NULL, expires INTEGER NOT NULL, uses_left INTEGER NOT NULL)")
             s.execute("CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE, author INTEGER NOT NULL REFERENCES users(id), kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL)")
+            s.execute("CREATE TABLE IF NOT EXISTS responses(post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), created INTEGER NOT NULL, PRIMARY KEY(post_id, user_id))")
         }
     }
 
@@ -106,14 +107,24 @@ class Store(url: String, private val clock: () -> Long = System::currentTimeMill
         val now = clock()
         val id = update("INSERT INTO posts(group_id, author, kind, title, body, created) VALUES (?,?,?,?,?,?)",
             groupId, author, request.kind, request.title, request.body, now)
-        return posts(groupId, 1).first { it.id == id }
+        return post(groupId, id, author)!!
     }
 
-    @Synchronized fun posts(groupId: Long, limit: Int = 50): List<Post> = query(
-        "SELECT p.id, p.kind, p.title, p.body, p.author, u.name, p.created FROM posts p JOIN users u ON u.id=p.author " +
-            "WHERE p.group_id=? ORDER BY p.created DESC, p.id DESC LIMIT ?", groupId, limit
-    ) { Post(it.getLong(1), it.getString(2), it.getString(3), it.getString(4), it.getLong(5), it.getString(6), it.getLong(7)) }
+    /** Posts newest first, with the number of active members who responded and whether [viewer] did. */
+    @Synchronized fun posts(groupId: Long, limit: Int = 50, viewer: Long = 0, postId: Long? = null): List<Post> = query(
+        "SELECT p.id, p.kind, p.title, p.body, p.author, u.name, p.created, " +
+            "(SELECT COUNT(*) FROM responses r JOIN memberships m ON m.user_id=r.user_id AND m.group_id=p.group_id AND m.status='ACTIVE' WHERE r.post_id=p.id), " +
+            "EXISTS(SELECT 1 FROM responses r WHERE r.post_id=p.id AND r.user_id=?) " +
+            "FROM posts p JOIN users u ON u.id=p.author WHERE p.group_id=? AND (? IS NULL OR p.id=?) ORDER BY p.created DESC, p.id DESC LIMIT ?",
+        viewer, groupId, postId, postId, limit
+    ) { Post(it.getLong(1), it.getString(2), it.getString(3), it.getString(4), it.getLong(5), it.getString(6), it.getLong(7), it.getInt(8), it.getInt(9) != 0) }
 
-    @Synchronized fun post(groupId: Long, postId: Long): Post? = posts(groupId, 500).firstOrNull { it.id == postId }
+    @Synchronized fun post(groupId: Long, postId: Long, viewer: Long = 0): Post? = posts(groupId, 1, viewer, postId).firstOrNull()
+
+    /** Records or withdraws [userId]'s response to a post; doing either twice changes nothing. */
+    @Synchronized fun respond(postId: Long, userId: Long, on: Boolean) {
+        if (on) update("INSERT OR IGNORE INTO responses(post_id, user_id, created) VALUES (?,?,?)", postId, userId, clock())
+        else update("DELETE FROM responses WHERE post_id=? AND user_id=?", postId, userId)
+    }
     @Synchronized fun deletePost(postId: Long) { update("DELETE FROM posts WHERE id=?", postId) }
 }
