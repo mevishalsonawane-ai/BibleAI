@@ -116,6 +116,14 @@ fun typeFirstLetters(words: List<String>, shown: Int, typed: String, before: Cha
     return FirstLetterStep(at, false)
 }
 
+/**
+ * What a keystroke added to the first-letter field: the new characters and the one before them. The field keeps what
+ * the reader typed (clearing it after every letter made keyboards restart and drop fast typing); a deletion or a
+ * keyboard's correction adds nothing.
+ */
+fun newlyTyped(before: String, after: String): Pair<String, Char?> =
+    if (after.length > before.length && after.startsWith(before)) after.substring(before.length) to before.lastOrNull() else "" to null
+
 /** A game with no mistakes counts as knowing the verse; with mistakes the reader decides. */
 fun gameCountsAsKnown(mistakes: Int): Boolean = mistakes == 0
 
@@ -196,20 +204,23 @@ fun FirstLetterGame(text: String, languageTag: String, focus: Boolean, hero: @Co
     var shown by remember(words) { mutableIntStateOf(nextWordToType(words, 0)) }
     var mistakes by remember(words) { mutableIntStateOf(0) }
     var missed by remember(words) { mutableStateOf(false) }
-    var lastTyped by remember(words) { mutableStateOf<Char?>(null) }
+    var input by remember(words) { mutableStateOf("") }
     // When the reader picks this game (and for each next verse after that), the field takes focus so they can type at once.
     val field = remember { FocusRequester() }
     LaunchedEffect(words, focus) { if (focus) runCatching { field.requestFocus() } }
     hero(if (shown == 0) t("Type the first letter of each word of the verse.")
          else words.take(shown).joinToString(" ") + if (shown < words.size) " …" else "")
     if (shown < words.size) {
-        // The field stays empty: each letter typed is taken at once, so the reader sees only the verse growing.
-        OutlinedTextField("", { typed ->
-            val step = typeFirstLetters(words, shown, typed, lastTyped)
-            if (typed.isNotEmpty()) lastTyped = typed.last()
-            shown = step.shown
-            if (step.mistake) mistakes++
-            missed = step.mistake
+        // Each letter is taken as it is typed; the field keeps the letters so far (the last few are enough to see).
+        OutlinedTextField(input, { typed ->
+            val (added, before) = newlyTyped(input, typed)
+            input = typed.takeLast(40)
+            if (added.isNotEmpty()) {
+                val step = typeFirstLetters(words, shown, added, before)
+                shown = step.shown
+                if (step.mistake) mistakes++
+                missed = step.mistake
+            }
         }, Modifier.fillMaxWidth().padding(top = 14.dp).focusRequester(field), singleLine = true,
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
             label = { Text(t("First letter of the next word")) },
@@ -219,7 +230,7 @@ fun FirstLetterGame(text: String, languageTag: String, focus: Boolean, hero: @Co
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
             else Spacer(Modifier.weight(1f))
             // For a word the reader cannot recall (or a keyboard without the script): shown, and counted as a mistake.
-            TextButton(onClick = { mistakes++; missed = false; lastTyped = null; shown = nextWordToType(words, shown + 1) }) { Text(t("Show the next word")) }
+            TextButton(onClick = { mistakes++; missed = false; input = ""; shown = nextWordToType(words, shown + 1) }) { Text(t("Show the next word")) }
         }
     } else {
         Text(gameVerdict(mistakes), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 14.dp)

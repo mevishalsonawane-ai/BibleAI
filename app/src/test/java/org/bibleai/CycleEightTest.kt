@@ -116,3 +116,35 @@ class ChurchClientReviewTest {
         assertEquals(10_000, readCapped(ByteArrayInputStream(ByteArray(10_000)), max = 10_000).length)
     }
 }
+
+class FirstLetterFieldTest {
+    @Test fun onlyTheNewLettersAreTaken() {
+        assertEquals("I" to null, newlyTyped("", "I"))
+        assertEquals("nba" to 'I', newlyTyped("I", "Inba"))
+        // Deleting or a keyboard's correction adds nothing.
+        assertEquals("" to null, newlyTyped("Inb", "In"))
+        assertEquals("" to null, newlyTyped("Inb", "Inx"))
+    }
+
+    @Test fun lettersTypedOneByOneShowTheVerse() {
+        val words = verseWords("In nothing be anxious, but in everything")
+        var field = ""; var shown = nextWordToType(words, 0)
+        for (c in "Inba") {
+            val (added, before) = newlyTyped(field, field + c)
+            field += c
+            shown = typeFirstLetters(words, shown, added, before).shown
+        }
+        assertEquals(4, shown)
+    }
+
+    @Test fun aConjunctTypedLetterByLetterCountsOnce() {
+        val words = verseWords("प्रेम धीरजवन्त है")
+        var field = ""; var shown = 0; var mistake = false
+        for (c in "प्रध") {
+            val (added, before) = newlyTyped(field, field + c)
+            field += c
+            typeFirstLetters(words, shown, added, before).let { shown = it.shown; mistake = mistake || it.mistake }
+        }
+        assertEquals(2, shown); assertFalse(mistake)
+    }
+}
