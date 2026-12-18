@@ -76,7 +76,7 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
     // A verse whose Bible is no longer installed must not block the rest of the queue.
     val due = reviewable(dueCards(cards, today), byId.keys)
     var revealed by rememberSaveable { mutableIntStateOf(0) } // 0 hidden, 1 first letters, 2 full text
-    var game by rememberSaveable { mutableIntStateOf(when (show) { "fill" -> 1; "order" -> 2; "letters" -> 3; else -> 0 }) } // 0 recall, 1 fill in, 2 word order, 3 first letters
+    var game by rememberSaveable { mutableIntStateOf(when (show) { "fill" -> 1; "order" -> 2; "letters", "letters-type" -> 3; else -> 0 }) } // 0 recall, 1 fill in, 2 word order, 3 first letters
 
     if (cards.isEmpty()) {
         EmptyState(t("No memory verses yet"), t("In the Bible, tap a verse and choose Learn by heart. Divine Harmony brings it back for review just before you would forget it."))
@@ -95,7 +95,7 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
         // Practice: say it from memory, fill in missing words, or put the words in order.
         // Four ways to practise: chips that scroll, so long Hindi and Marathi labels are never cut off.
         // Choosing First letters opens the keyboard at once; opening the screen on it does not.
-        var chosen by remember { mutableStateOf(false) }
+        var chosen by remember { mutableStateOf(show == "letters-type") }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(t("Recall"), t("Fill in"), t("Word order"), t("First letters")).forEachIndexed { i, label ->
                 FilterChip(selected = game == i, onClick = { game = i; chosen = true }, label = { Text(label) })

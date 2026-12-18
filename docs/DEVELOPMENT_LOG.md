@@ -3,6 +3,26 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 8 — 18 Dec 2026
+Reviewed: cycle 7's changes (first-letter game, mistake-free games, credit line, study import fixes) and cycle 6's song sets and Today wording, and, new this cycle, **the church client** (`ChurchClient.kt`, `ChurchScreen.kt`, how server answers and errors reach the reader).
+
+**Review findings (all fixed)**
+1. The church server's own messages (“This invite code has expired…”, “Only admins can invite people.”) were shown in English with a Hindi or Marathi interface. Every fixed server message now has a translation (`serverMessage`), and a test reads the server's source so a new message cannot be added without one.
+2. Members' roles in the People list were the raw server words (“Admin”, “Contributor”) in every language; they now read “Admin” / “Can publish” / “Member” in the reader's language (`roleLabel`).
+3. Delete (a post, for everyone in the church), Remove from church and Leave the church each took effect on one tap, with no way back (leaving needs a new invite and approval). Each now asks first, naming what will happen. TalkBack reads each post's Delete button with the post's title.
+4. A server answer was read whole into memory; a wrong address serving a large file could close the app. Answers are now read up to 4 MB (`readCapped`).
+5. An answer that was JSON but not the church server's (another service at that address) showed a raw parser message after “Something went wrong:”. It now says the address is not a Divine Harmony church server.
+Cycle 7 re-read: first-letter matching, `needsAnswer`, the space check and import messages. No new problems found. The smoke test's typing: the field (and, as found this cycle, chips and list rows) do not respond to `adb shell input tap` in CI although `tap_text` finds them; see below.
+
+**Enhancements**
+- *“I'll come” and “I'm praying”* (server and app): on a church event, **I'll come** (and **I can't come after all**); on a prayer request, **I will pray** (and **Take my name off**). The church server keeps who responded; members see only the count and whether they are among them (“You and 2 others are coming”, “3 people are praying”), in the list and in the post's sheet. Only approved members can respond, members who leave stop being counted, and deleting a post deletes its responses. The count changes at once and is put back if the server cannot be reached. Prayers marked “I will pray” on this phone before (kept only on the phone) are sent to the server once and then forgotten locally. Older servers keep working: without counts, prayers fall back to the phone's own mark and events show no button. New route `PUT/DELETE /v1/groups/{g}/posts/{p}/response`.
+- *First letters opens the keyboard*: choosing the First letters game gives its field focus at once (and again for each next verse), so the reader can start typing without tapping the field.
+- The church screen can be opened on the newest event or prayer request (`show = event / prayer`), used by the smoke test.
+
+**Tests added:** `CycleEightTest` (`ChurchResponseTest`, `ChurchClientReviewTest`), server `membersSayTheyWillComeOrArePraying`. Screenshots: the church list with counts, an event sheet, a prayer request sheet before and after “I will pray”, First letters opened with focus.
+
+**Left / skipped:** taps injected with `adb shell input tap` reach text fields (search) but not chips or list rows in the memory and church screens in CI; screens are now opened by launch extras instead. Find out why (accessibility focus? window insets?) before relying on taps in new smoke steps.
+
 ## Cycle 7 — 18 Dec 2026
 Reviewed: cycle 6's changes (song sets, Today streak wording and memory count, presentation stage) and cycle 5's search and church unread paths, and, new this cycle, **study and the on-device model** (`StudyScreen.kt`, `StudyLogic.kt`, `LocalModel.kt`, model import in Study and Settings).
 

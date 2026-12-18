@@ -10,7 +10,7 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Interface translations: Tamil, Telugu, Malayalam, Gujarati, Kannada (same `t()` tables + coverage test). Needs native-speaker review of ~520 strings per language; consider asking churches for volunteers.
 - [x] Reading plan reminder: optional daily notification with today's plan reading (cycle 2, inside the daily verse notification)
 - [x] Church notifications: periodic background check (every few hours) for new announcements, events and prayer requests (cycle 4, an inexact alarm instead of WorkManager: no new dependency)
-- [ ] Event RSVP ("I'll come") and a shared "people praying" count on prayer requests (server + app)
+- [x] Event RSVP ("I'll come") and a shared "people praying" count on prayer requests (server + app) (cycle 8)
 - [x] Song sets: present the songs of a service back to back (cycle 6: the service plan is the set; a separately named set was not needed)
 - [x] Presentation: larger/smaller lyric text, tap/swipe and clicker keys (cycle 3)
 - [ ] Presentation: auto-advance timer, and output to a connected TV via Android's Presentation API
@@ -35,12 +35,15 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Study: keep the last few questions and answers (on this phone) so a written answer can be read again without waiting for the model
 - [ ] Memory: a short practice of all learned verses (not only the due ones), for before a Sunday school recital
 - [ ] Presentation: a blank (black) slide key, as clickers send, to hide the lyrics between songs
+- [ ] Church events: let the organiser (author or admin) see *who* said they'll come, for catering and seating; members still see only the count
+- [ ] Today: show “You're coming” and the count on the church event row, and a reminder the evening before an event you said you'd come to
+- [ ] Church: pull to refresh, and keep showing the cached posts (marked “offline”) when the server cannot be reached
 
 ## Quality
 - [ ] Accessibility pass: TalkBack walkthrough of every screen, 200% font scale, touch targets ≥ 48dp
 - [ ] Startup performance: Baseline Profile and measuring cold start in CI
 - [ ] Emulator UI tests (Compose test rule) for the reader, plans and prayer journal
-- [ ] Smoke test: typing into the memory first-letter field does not reach it in CI (cycle 7); find out why (focus, IME) and keep the typed screenshot
+- [ ] Smoke test: `adb shell input tap` does not reach chips, list rows or the memory field in CI (cycles 7–8), while search fields work; find out why. Screens are opened with launch extras meanwhile
 - [ ] Split `OfflineReader.kt` and `ChurchScreen.kt` into smaller files
 
 ## Later / needs a decision

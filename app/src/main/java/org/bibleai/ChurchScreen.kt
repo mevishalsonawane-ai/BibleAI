@@ -31,11 +31,11 @@ import java.util.Date
 fun ChurchScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, store: ScriptureStore, edition: Edition?,
                  editions: List<Edition>, show: String = "", open: (String, String, String) -> Unit) {
     // A church news notification opens "My church".
-    var tab by rememberSaveable { mutableIntStateOf(if (show == "groups") 1 else prefs.getInt("church-tab", 0).coerceIn(0, 1)) }
+    var tab by rememberSaveable { mutableIntStateOf(if (show == "groups" || show == "event" || show == "prayer") 1 else prefs.getInt("church-tab", 0).coerceIn(0, 1)) }
     Segments(listOf(t("Service plan"), t("My church")), tab, Modifier.padding(bottom = 16.dp)) { tab = it; prefs.edit().putInt("church-tab", it).apply() }
     if (tab == 0) LocalService(prefs, catalog, store, edition, editions.firstOrNull(), show) { item ->
         open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition)
-    } else ChurchGroups(prefs) { item -> open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition) }
+    } else ChurchGroups(prefs, show) { item -> open(if (item.target == "Lyrics") Route.LYRICS else Route.SCRIPTURE, item.key, item.edition) }
 }
 
 /** A question asked before something that cannot be undone, with the button that does it. */
@@ -48,7 +48,7 @@ private class Busy {
 }
 
 @Composable
-private fun ChurchGroups(prefs: SharedPreferences, openItem: (ServiceItem) -> Unit) {
+private fun ChurchGroups(prefs: SharedPreferences, show: String, openItem: (ServiceItem) -> Unit) {
     val context = LocalContext.current
     val client = remember { ChurchClient(context) }
     val scope = rememberCoroutineScope()
@@ -89,7 +89,7 @@ private fun ChurchGroups(prefs: SharedPreferences, openItem: (ServiceItem) -> Un
         if (!group.active) {
             Text(t("You’ll see announcements and service orders here once you’re approved."), modifier = Modifier.padding(vertical = 12.dp))
             OutlinedButton(onClick = { refresh++ }) { Text(t("Check again")) }
-        } else ChurchGroupDetail(prefs, client, group, busy, ::act, openItem)
+        } else ChurchGroupDetail(prefs, client, group, busy, ::act, show, openItem)
     }
 
     SectionTitle(t("Join or start a church"))
@@ -139,7 +139,7 @@ private fun JoinOrCreate(client: ChurchClient, busy: Busy, act: (suspend () -> U
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, group: ChurchGroup, busy: Busy,
-                              act: (suspend () -> Unit) -> Any, openItem: (ServiceItem) -> Unit) {
+                              act: (suspend () -> Unit) -> Any, show: String, openItem: (ServiceItem) -> Unit) {
     val context = LocalContext.current
     var posts by remember(group.id) { mutableStateOf<List<ChurchPost>>(emptyList()) }
     var members by remember(group.id) { mutableStateOf<List<ChurchMember>>(emptyList()) }
@@ -163,6 +163,8 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
     }
     // Posts newer than this were unread when the screen opened; they are marked "New" while it stays open.
     val seenAtOpen = remember(group.id) { client.seenPost }
+    // A link (show = "event" or "prayer") opens the newest post of that kind once the posts arrive.
+    var opened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(group.id, reload) { act {
         posts = client.posts(group.id).also(client::markSeen); clearChurchNotification(context); members = client.members(group.id)
         // Prayers marked "I will pray" on this phone before the server counted them are counted once, then forgotten here.
@@ -172,6 +174,7 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
             praying.value = praying.value - carry.map { "${it.id}" }.toSet()
             prefs.edit().putStringSet("praying-posts", praying.value).apply()
         }
+        if (!opened && (show == "event" || show == "prayer")) { opened = true; viewing = posts.firstOrNull { it.kind == show } }
     } }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
@@ -195,9 +198,10 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
         val detail = when (post.kind) {
             "service" -> t("Service order from {0}", post.author)
             "event" -> listOfNotNull(event?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Ui.locale).format(Date(it.startsAt)) },
-                event?.place?.takeIf { it.isNotBlank() }, post.responses?.let { responseSummary("event", it, post.mine) }).joinToString(" · ")
+                event?.place?.takeIf { it.isNotBlank() }).joinToString(" · ") +
+                post.responses?.let { responseSummary("event", it, post.mine) }?.let { "\n$it" }.orEmpty()
             "prayer" -> t("Prayer request from {0}", post.author) + when {
-                takesResponses(post) -> responseSummary("prayer", post.responses ?: 0, post.mine)?.let { " · $it" }.orEmpty()
+                takesResponses(post) -> responseSummary("prayer", post.responses ?: 0, post.mine)?.let { "\n$it" }.orEmpty()
                 "${post.id}" in praying.value -> t(" · you are praying")
                 else -> "" }
             else -> post.body.take(160) + " — ${post.author}"

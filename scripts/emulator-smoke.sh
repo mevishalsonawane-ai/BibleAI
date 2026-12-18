@@ -139,8 +139,8 @@ shot en-memory-fill memory fill
 shot en-memory-order memory order
 # Cycle 7: the first-letter game, before and after typing the first letters of four words (Philippians 4:6), keyboard open.
 shot en-memory-letters memory letters
-# Choosing "First letters" (rather than opening the screen on it) gives the field focus and opens the keyboard.
-tap_text "First letters"; sleep 3
+# Opened as if "First letters" had been chosen (a tapped chip does not reach the app in CI), so the field has focus.
+shot en-memory-letters-focus memory letters-type; sleep 2
 adb shell input text "Inba"; sleep 3
 adb exec-out screencap -p > "$out/en-memory-letters-typed.png"
 # Presenting a song: larger text and slide controls; and the lyric mode chosen in Marathi.
@@ -164,12 +164,10 @@ prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; s
 if church; then
   prefs en LIGHT '<int name="church-tab" value="1" />'
   shot en-church-live church; sleep 3; adb exec-out screencap -p > "$out/en-church-live.png"
-  # Cycle 8: the event sheet with "You and 1 other are coming", then "I will pray" on the prayer request.
-  shot en-church-event church; sleep 3; tap_text "Christmas carol service"; sleep 3
-  adb exec-out screencap -p > "$out/en-church-event.png"
-  adb shell input keyevent 4; sleep 2
-  tap_text "Healing for Uncle Joseph"; sleep 3; tap_text "I will pray"; sleep 4
-  adb exec-out screencap -p > "$out/en-church-praying.png"
+  # Cycle 8: the event sheet with "You and 1 other are coming", and the prayer request's sheet, then "I will pray" pressed.
+  shot en-church-event church event; sleep 4; adb exec-out screencap -p > "$out/en-church-event.png"
+  shot en-church-prayer church prayer; sleep 4; adb exec-out screencap -p > "$out/en-church-prayer.png"
+  tap_text "I will pray"; sleep 4; adb exec-out screencap -p > "$out/en-church-praying.png"
   shot en-today-church today; sleep 3; adb exec-out screencap -p > "$out/en-today-church.png"
   # Cycle 4: the church news switch (on), and a news notification's tap opening "My church" even when the Service plan tab was last used.
   shot en-church-news church; sleep 3
