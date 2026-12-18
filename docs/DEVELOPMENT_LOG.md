@@ -20,9 +20,9 @@ Cycle 7 re-read: first-letter matching, `needsAnswer`, the space check and impor
 - Found in the screenshots: with the field focused, typing “Inba” quickly showed only “In”. The field was cleared after every letter, which made the keyboard restart its input and drop the letters that followed. The field now keeps the letters typed, and only the newly added ones are checked (`newlyTyped`); a deletion or a keyboard's correction adds nothing.
 - The church screen can be opened on the newest event or prayer request (`show = event / prayer`), used by the smoke test.
 
-**Tests added:** `CycleEightTest` (`ChurchResponseTest`, `ChurchClientReviewTest`, `FirstLetterFieldTest`), server `membersSayTheyWillComeOrArePraying`. Screenshots: the church list with counts, an event sheet, a prayer request sheet before and after “I will pray”, First letters opened with focus and four letters typed (the typed screenshot left over from cycle 7 now works).
+**Tests added:** `CycleEightTest` (`ChurchResponseTest`, `ChurchClientReviewTest`, `FirstLetterFieldTest`), server `membersSayTheyWillComeOrArePraying`. Screenshots: the church list with counts, an event sheet, a prayer request sheet (the smoke test also taps “I will pray”, but that tap does not reach the sheet in CI, see below), First letters opened with focus and four letters typed (the typed screenshot left over from cycle 7 now works).
 
-**Left / skipped:** taps injected with `adb shell input tap` reach text fields (search) but not chips or list rows in the memory and church screens in CI; screens are now opened by launch extras instead. Find out why (accessibility focus? window insets?) before relying on taps in new smoke steps.
+**Left / skipped:** taps injected with `adb shell input tap` reach text fields (search) but not chips, list rows or sheet buttons in the memory and church screens in CI; screens are now opened by launch extras instead. Find out why (accessibility focus? window insets?) before relying on taps in new smoke steps.
 
 ## Cycle 7 — 18 Dec 2026
 Reviewed: cycle 6's changes (song sets, Today streak wording and memory count, presentation stage) and cycle 5's search and church unread paths, and, new this cycle, **study and the on-device model** (`StudyScreen.kt`, `StudyLogic.kt`, `LocalModel.kt`, model import in Study and Settings).
