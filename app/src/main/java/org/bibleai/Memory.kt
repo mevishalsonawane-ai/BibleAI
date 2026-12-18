@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
@@ -66,6 +67,20 @@ fun addMemoryCard(prefs: SharedPreferences, edition: String, ref: String) {
     prefs.edit().putString(MEMORY, encodeCards(cards + MemoryCard(edition, ref, 1, LocalDate.now().toEpochDay()))).apply()
 }
 
+/** Every verse whose Bible is installed, in the order they were added: one practice round, as before a recital. */
+fun practiceCards(cards: List<MemoryCard>, installed: Set<String>) = cards.filter { it.edition in installed }
+
+/** "Practice · verse 2 of 5" while practising. */
+fun practiceProgress(index: Int, total: Int): String = t("Practice · verse {0} of {1}", index + 1, total)
+
+/** How the practice round went. Practice never changes the review schedule. */
+fun practiceResult(known: Int, total: Int): String = when {
+    total == 1 && known == 1 -> t("You knew it.")
+    total == 1 -> t("Not yet. Practise it once more.")
+    known >= total -> t("You knew all {0} verses.", total)
+    else -> t("You knew {0} of {1} verses.", known, total)
+}
+
 @Composable
 fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List<Edition>, dataVersion: Int, show: String = "") {
     val today = LocalDate.now().toEpochDay()
@@ -75,60 +90,52 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
     val byId = editions.associateBy { it.id }
     // A verse whose Bible is no longer installed must not block the rest of the queue.
     val due = reviewable(dueCards(cards, today), byId.keys)
-    var revealed by rememberSaveable { mutableIntStateOf(0) } // 0 hidden, 1 first letters, 2 full text
     var game by rememberSaveable { mutableIntStateOf(when (show) { "fill" -> 1; "order" -> 2; "letters", "letters-type" -> 3; else -> 0 }) } // 0 recall, 1 fill in, 2 word order, 3 first letters
+    // Practice: every verse once, without changing the review schedule. -1 when not practising; the size of the round when done.
+    var practising by rememberSaveable { mutableIntStateOf(if (show == "practice") 0 else -1) }
+    var practiceKnown by rememberSaveable { mutableIntStateOf(0) }
+    val practice = practiceCards(cards, byId.keys)
 
     if (cards.isEmpty()) {
         EmptyState(t("No memory verses yet"), t("In the Bible, tap a verse and choose Learn by heart. Divine Harmony brings it back for review just before you would forget it."))
         return
     }
-    Text(t("{0} to review today · {1} of {2} learned", due.size, cards.count { it.box >= MASTERED_BOX }, cards.size),
-        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 12.dp))
 
-    val card = due.firstOrNull()
-    val ed = card?.let { byId[it.edition] }
-    if (card != null && ed != null) {
-        val book = card.ref.substringBefore(" "); val chapter = card.ref.substringAfter(" ").substringBefore(":").toIntOrNull() ?: 1
-        val verse = scriptureResult(ed.id, card.ref) { store.chapter(ed, book, chapter).filter { overlaps(it.verse, card.ref.substringAfter(":")) } }
-        val text = verse?.getOrNull()?.joinToString(" ") { it.text }.orEmpty()
-        val heading = "${ed.books[book]?.first} ${card.ref.substringAfter(" ")}"
-        // Practice: say it from memory, fill in missing words, or put the words in order.
-        // Four ways to practise: chips that scroll, so long Hindi and Marathi labels are never cut off.
-        // Choosing First letters opens the keyboard at once; opening the screen on it does not.
-        var chosen by remember { mutableStateOf(show == "letters-type") }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(t("Recall"), t("Fill in"), t("Word order"), t("First letters")).forEachIndexed { i, label ->
-                FilterChip(selected = game == i, onClick = { game = i; chosen = true }, label = { Text(label) })
+    if (practising >= 0 && practice.isNotEmpty()) {
+        val at = practising.coerceAtMost(practice.size)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
+            Text(if (at < practice.size) practiceProgress(at, practice.size) else t("Practice finished"),
+                style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = { practising = -1 }) { Text(t("End practice")) }
+        }
+        val card = practice.getOrNull(at)
+        val ed = card?.let { byId[it.edition] }
+        if (card != null && ed != null) {
+            VerseDrill(card, ed, store, game, { game = it }, show == "letters-type", practice = true, key = "p$at",
+                knew = { practiceKnown++; practising = at + 1 }, missed = { practising = at + 1 })
+        } else {
+            EmptyState(practiceResult(practiceKnown, practice.size), t("Practice does not change your review schedule."))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Button(onClick = { practising = 0; practiceKnown = 0 }) { Text(t("Practise again")) }
+                TextButton(onClick = { practising = -1 }) { Text(t("Done")) }
             }
         }
-        val knew: () -> Unit = { save(cards.map { if (it == card) review(it, true, today) else it }); revealed = 0 }
-        val missed: () -> Unit = { save(cards.map { if (it == card) review(it, false, today) else it }); revealed = 0 }
-        // A game finished without a mistake counts as "I knew it"; after mistakes the reader decides.
-        val decide: @Composable (Int) -> Unit = { mistakes ->
-            if (gameCountsAsKnown(mistakes)) Column(Modifier.padding(top = 10.dp)) {
-                Text(t("Counted as known for your review schedule."), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = knew, modifier = Modifier.padding(top = 8.dp)) { Text(t("Next verse")) }
-            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
-                Button(onClick = knew) { Text(t("I knew it")) }
-                TextButton(onClick = missed) { Text(t("Not yet")) }
-            }
+    } else {
+        Text(t("{0} to review today · {1} of {2} learned", due.size, cards.count { it.box >= MASTERED_BOX }, cards.size),
+            style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 12.dp))
+        val card = due.firstOrNull()
+        val ed = card?.let { byId[it.edition] }
+        if (card != null && ed != null) {
+            VerseDrill(card, ed, store, game, { game = it }, show == "letters-type", practice = false, key = "r${card.ref}|${card.reviews}",
+                knew = { save(cards.map { if (it == card) review(it, true, today) else it }) },
+                missed = { save(cards.map { if (it == card) review(it, false, today) else it }) })
+        } else EmptyState(t("All reviewed for today"), t("Come back tomorrow. Verses return just before you are likely to forget them."))
+        if (practice.isNotEmpty()) {
+            OutlinedButton(onClick = { practising = 0; practiceKnown = 0 }, modifier = Modifier.padding(top = 16.dp)) { Text(t("Practise all verses")) }
+            Text(t("Before a recital: say every verse once. Your review schedule stays as it is."), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }
-        val seed = card.ref.hashCode() * 31 + card.reviews
-        when {
-            game == 1 && text.isNotBlank() -> ClozeGame(text, ed.languageTag, seed, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
-            game == 2 && text.isNotBlank() -> WordOrderGame(text, ed.languageTag, seed, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
-            game == 3 && text.isNotBlank() -> FirstLetterGame(text, ed.languageTag, chosen, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
-            else -> {
-                MemoryHero(heading, when (revealed) { 0 -> t("Say the verse from memory."); 1 -> firstLetters(text); else -> text }, ed.languageTag, revealed > 0)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
-                    if (revealed < 2) OutlinedButton(onClick = { revealed++ }) { Text(if (revealed == 0) t("Give me a hint") else t("Show the verse")) }
-                    Button(onClick = knew) { Text(t("I knew it")) }
-                    if (revealed > 0) TextButton(onClick = missed) { Text(t("Not yet")) }
-                }
-            }
-        }
-    } else EmptyState(t("All reviewed for today"), t("Come back tomorrow. Verses return just before you are likely to forget them."))
+    }
 
     SectionTitle(t("Your verses"))
     cards.sortedWith(compareBy({ it.due }, { it.ref })).forEach { c ->
@@ -144,6 +151,53 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
                     prefs.edit().putString(MEMORY, encodeCards(restoreAtBy(decodeCards(prefs.getString(MEMORY, null)), c, index) { it.edition + "|" + it.ref })).apply()
                 }
             }) { Text(t("Remove")) } }) {}
+    }
+}
+
+/**
+ * One verse to say from memory or play a game with. In a review, [knew] and [missed] move it on the schedule; in
+ * [practice] they only count towards the round. [key] changes with each verse, so the hint level starts hidden.
+ */
+@Composable
+private fun VerseDrill(card: MemoryCard, ed: Edition, store: ScriptureStore, game: Int, setGame: (Int) -> Unit, typeAtOnce: Boolean,
+                       practice: Boolean, key: String, knew: () -> Unit, missed: () -> Unit) {
+    var revealed by rememberSaveable(key) { mutableIntStateOf(0) } // 0 hidden, 1 first letters, 2 full text
+    val book = card.ref.substringBefore(" "); val chapter = card.ref.substringAfter(" ").substringBefore(":").toIntOrNull() ?: 1
+    val verse = scriptureResult(ed.id, card.ref) { store.chapter(ed, book, chapter).filter { overlaps(it.verse, card.ref.substringAfter(":")) } }
+    val text = verse?.getOrNull()?.joinToString(" ") { it.text }.orEmpty()
+    val heading = "${ed.books[book]?.first} ${card.ref.substringAfter(" ")}"
+    // Four ways to practise: chips that scroll, so long Hindi and Marathi labels are never cut off.
+    // Choosing First letters opens the keyboard at once; opening the screen on it does not.
+    var chosen by remember { mutableStateOf(typeAtOnce) }
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(t("Recall"), t("Fill in"), t("Word order"), t("First letters")).forEachIndexed { i, label ->
+            FilterChip(selected = game == i, onClick = { setGame(i); chosen = true }, label = { Text(label) })
+        }
+    }
+    // A game finished without a mistake counts as "I knew it"; after mistakes the reader decides.
+    val decide: @Composable (Int) -> Unit = { mistakes ->
+        if (gameCountsAsKnown(mistakes)) Column(Modifier.padding(top = 10.dp)) {
+            if (!practice) Text(t("Counted as known for your review schedule."), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = knew, modifier = Modifier.padding(top = 8.dp)) { Text(t("Next verse")) }
+        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+            Button(onClick = knew) { Text(t("I knew it")) }
+            TextButton(onClick = missed) { Text(t("Not yet")) }
+        }
+    }
+    val seed = card.ref.hashCode() * 31 + card.reviews
+    when {
+        game == 1 && text.isNotBlank() -> ClozeGame(text, ed.languageTag, seed, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
+        game == 2 && text.isNotBlank() -> WordOrderGame(text, ed.languageTag, seed, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
+        game == 3 && text.isNotBlank() -> FirstLetterGame(text, ed.languageTag, chosen, { MemoryHero(heading, it, ed.languageTag, true) }, decide)
+        else -> {
+            MemoryHero(heading, when (revealed) { 0 -> t("Say the verse from memory."); 1 -> firstLetters(text); else -> text }, ed.languageTag, revealed > 0)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
+                if (revealed < 2) OutlinedButton(onClick = { revealed++ }) { Text(if (revealed == 0) t("Give me a hint") else t("Show the verse")) }
+                Button(onClick = knew) { Text(t("I knew it")) }
+                if (revealed > 0) TextButton(onClick = missed) { Text(t("Not yet")) }
+            }
+        }
     }
 }
 

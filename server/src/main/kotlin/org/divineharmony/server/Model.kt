@@ -30,6 +30,24 @@ object Policy {
     const val MAX_BODY = 20_000
     /** Requests larger than this are refused before they are read. */
     const val MAX_REQUEST_BYTES = 64 * 1024L
+
+    /**
+     * The HTTP status that refuses a request body before it is read, or null to read it. A body sent in chunks has no
+     * length to check, so it could be any size; the app always sends the length, so such a body is refused (411).
+     */
+    fun refuseBody(contentLength: Long?, transferEncoding: String?): Int? = when {
+        contentLength != null && contentLength > MAX_REQUEST_BYTES -> 413
+        contentLength == null && !transferEncoding.isNullOrBlank() -> 411
+        else -> null
+    }
+
+    /**
+     * The address requests are counted against for rate limits. Behind a trusted reverse proxy that is the last address
+     * in X-Forwarded-For (the one the proxy added; earlier ones are whatever the client sent). Otherwise the connection's.
+     */
+    fun clientAddress(remoteHost: String, forwardedFor: String?, trustProxy: Boolean): String =
+        if (!trustProxy) remoteHost
+        else forwardedFor?.split(',')?.map { it.trim() }?.lastOrNull { it.isNotEmpty() } ?: remoteHost
 }
 
 @Serializable data class RegisterRequest(val name: String)

@@ -183,4 +183,33 @@ class ServerTest {
         // Deleting the post deletes its responses.
         assertEquals(HttpStatusCode.NoContent, client.send("DELETE", "/v1/groups/${group.id}/posts/${event.id}", pastor.token).status)
     }
+
+    @Test fun groupCreationIsRateLimitedAndTooManyRequestsExplained() = testApplication {
+        application { divineHarmony(Store("jdbc:sqlite::memory:"), groupsPerHour = 2) }
+        val client = createClient { install(ContentNegotiation) { json() } }
+        val pastor = client.register("Pastor")
+        val codes = (1..3).map { client.send("POST", "/v1/groups", pastor.token, CreateGroupRequest("Group $it")).status }
+        assertEquals(listOf(HttpStatusCode.Created, HttpStatusCode.Created, HttpStatusCode.TooManyRequests), codes)
+        // The app shows the server's message, so a refusal says why instead of a bare error number.
+        val refused = client.send("POST", "/v1/groups", pastor.token, CreateGroupRequest("Group 4"))
+        assertEquals(HttpStatusCode.TooManyRequests, refused.status)
+        assertEquals("Too many requests from this network. Try again later.", refused.body<ApiError>().error)
+    }
+
+    @Test fun bodiesWithoutALengthAreRefused() {
+        assertEquals(null, Policy.refuseBody(120, null))
+        assertEquals(null, Policy.refuseBody(null, null))
+        assertEquals(413, Policy.refuseBody(Policy.MAX_REQUEST_BYTES + 1, null))
+        assertEquals(411, Policy.refuseBody(null, "chunked"))
+        assertEquals(null, Policy.refuseBody(200, "chunked"))
+    }
+
+    @Test fun behindAProxyTheClientAddressComesFromTheProxysHeader() {
+        assertEquals("127.0.0.1", Policy.clientAddress("127.0.0.1", "203.0.113.9", trustProxy = false))
+        assertEquals("203.0.113.9", Policy.clientAddress("127.0.0.1", "203.0.113.9", trustProxy = true))
+        // A client cannot choose its own address: the proxy appends the real one last.
+        assertEquals("198.51.100.4", Policy.clientAddress("127.0.0.1", "1.2.3.4, 198.51.100.4", trustProxy = true))
+        assertEquals("127.0.0.1", Policy.clientAddress("127.0.0.1", null, trustProxy = true))
+        assertEquals("127.0.0.1", Policy.clientAddress("127.0.0.1", " , ", trustProxy = true))
+    }
 }

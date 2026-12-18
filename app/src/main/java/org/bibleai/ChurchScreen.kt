@@ -89,7 +89,10 @@ private fun ChurchGroups(prefs: SharedPreferences, show: String, openItem: (Serv
         if (!group.active) {
             Text(t("You’ll see announcements and service orders here once you’re approved."), modifier = Modifier.padding(vertical = 12.dp))
             OutlinedButton(onClick = { refresh++ }) { Text(t("Check again")) }
-        } else ChurchGroupDetail(prefs, client, group, busy, ::act, show, openItem)
+        } else ChurchGroupDetail(prefs, client, group, busy, ::act, show, openItem) {
+            // Left the church, or no longer in it: show the churches the reader is still in.
+            selectedId = -1L; refresh++; clearChurchNotification(context)
+        }
     }
 
     SectionTitle(t("Join or start a church"))
@@ -139,7 +142,7 @@ private fun JoinOrCreate(client: ChurchClient, busy: Busy, act: (suspend () -> U
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, group: ChurchGroup, busy: Busy,
-                              act: (suspend () -> Unit) -> Any, show: String, openItem: (ServiceItem) -> Unit) {
+                              act: (suspend () -> Unit) -> Any, show: String, openItem: (ServiceItem) -> Unit, left: () -> Unit) {
     val context = LocalContext.current
     var posts by remember(group.id) { mutableStateOf<List<ChurchPost>>(emptyList()) }
     var members by remember(group.id) { mutableStateOf<List<ChurchMember>>(emptyList()) }
@@ -166,7 +169,8 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
     // A link (show = "event" or "prayer") opens the newest post of that kind once the posts arrive.
     var opened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(group.id, reload) { act {
-        posts = client.posts(group.id).also(client::markSeen); clearChurchNotification(context); members = client.members(group.id)
+        posts = try { client.posts(group.id) } catch (e: ChurchException) { if (e.status == 404) left(); throw e }
+        client.markSeen(posts); clearChurchNotification(context); members = client.members(group.id)
         // Prayers marked "I will pray" on this phone before the server counted them are counted once, then forgotten here.
         val carry = prayersToCarryOver(posts, praying.value)
         if (carry.isNotEmpty()) {
@@ -312,7 +316,7 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
             }) {}
     }
     if (!group.admin) TextButton(onClick = { confirm = Confirm(t("Leave {0}? You will need a new invite to join again.", group.name), t("Leave")) {
-        act { client.remove(group.id, client.userId); reload++ } } }, modifier = Modifier.padding(top = 8.dp)) {
+        act { client.leave(group.id); left() } } }, modifier = Modifier.padding(top = 8.dp)) {
         Text(t("Leave {0}", group.name))
     }
     confirm?.let { c ->

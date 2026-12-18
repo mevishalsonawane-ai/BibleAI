@@ -16,6 +16,11 @@ docker run -p 8080:8080 -v dh-data:/data divine-harmony-server
 Put it behind HTTPS (for example Caddy or a cloud load balancer). The app refuses plain `http://`
 addresses except on a local network.
 
+Behind a reverse proxy, set `TRUST_PROXY=true` so sign-ups and invite codes are rate-limited per member's
+address (from `X-Forwarded-For`) rather than once for the whole church, which would refuse members when many
+join on the same Sunday. Only set it when the server cannot be reached except through the proxy.
+Group creation is limited to 10 per hour per address; `GROUP_CREATION_CODE` closes it to everyone without the code.
+
 ## How membership is enforced
 
 * Each device registers once and receives a random token; only its SHA-256 hash is stored.

@@ -50,7 +50,15 @@ fun churchHighlight(posts: List<ChurchPost>, now: Long): ChurchPost? =
         .filter { it.second.startsAt >= now - 3 * 3_600_000L }.minByOrNull { it.second.startsAt }?.first
         ?: posts.filter { it.kind == "announcement" }.maxByOrNull { it.createdAt }
 
-class ChurchException(message: String) : Exception(message)
+/** A failure in the reader's language; [status] is the server's HTTP status when it answered (0 otherwise). */
+class ChurchException(message: String, val status: Int = 0) : Exception(message)
+
+/**
+ * The cached news to drop when the reader leaves [group] or the server says they are no longer in it: only when it is
+ * the group whose posts are cached, so Today, the Church tab count and background checks stop showing a church left behind.
+ */
+fun newsKeysToForget(cachedGroup: Long, group: Long): List<String> =
+    if (cachedGroup == group && group >= 0) listOf("posts-cache", "posts-group", "posts-fetched", CHURCH_SEEN, CHURCH_NOTIFIED) else emptyList()
 
 internal fun looksLikeJson(text: String) = text.trimStart().let { it.isEmpty() || it.startsWith("{") || it.startsWith("[") }
 
@@ -79,7 +87,7 @@ class ChurchClient(context: Context) {
             403 -> t("You don’t have permission to do that.")
             404 -> t("Not found on the church server.")
             else -> t("The church server returned an error ({0}).", code)
-        })
+        }, code)
 
     private suspend fun call(method: String, path: String, body: JSONObject? = null, base: String? = server, token: String? = prefs.getString("token", null)): String =
         withContext(Dispatchers.IO) {
@@ -122,8 +130,19 @@ class ChurchClient(context: Context) {
     suspend fun approve(group: Long, user: Long) { call("POST", "/v1/groups/$group/members/$user/approve") }
     suspend fun setRole(group: Long, user: Long, role: String) { call("PUT", "/v1/groups/$group/members/$user/role", JSONObject().put("role", role)) }
     suspend fun remove(group: Long, user: Long) { call("DELETE", "/v1/groups/$group/members/$user") }
+    /** Leaves [group] and forgets its cached news. */
+    suspend fun leave(group: Long) { remove(group, userId); forgetGroup(group) }
+    fun forgetGroup(group: Long) {
+        val keys = newsKeysToForget(cachedGroup, group)
+        if (keys.isEmpty()) return
+        val editor = prefs.edit()
+        keys.forEach { editor.remove(it) }
+        editor.apply()
+    }
     suspend fun posts(group: Long): List<ChurchPost> {
-        val text = call("GET", "/v1/groups/$group/posts")
+        val text = try { call("GET", "/v1/groups/$group/posts") }
+        // Removed by an admin (or the group deleted): stop showing and checking its news.
+        catch (e: ChurchException) { if (e.status == 404) forgetGroup(group); throw e }
         val list = decodePosts(text)
         prefs.edit().putString("posts-cache", encodePosts(list)).putLong("posts-group", group)
             .putLong("posts-fetched", System.currentTimeMillis()).apply()

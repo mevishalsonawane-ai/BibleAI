@@ -24,7 +24,9 @@ fun main() {
     val store = Store(System.getenv("DATABASE") ?: "divine-harmony.db")
     // Optional: when set, creating a church group requires this code, so a public server is not open to anyone.
     val creationCode = System.getenv("GROUP_CREATION_CODE")?.takeIf { it.isNotBlank() }
-    embeddedServer(Netty, port = port, host = "0.0.0.0") { divineHarmony(store, creationCode) }.start(wait = true)
+    // Set TRUST_PROXY=true only when the server is reachable through a reverse proxy (Caddy, nginx) and nothing else.
+    val trustProxy = System.getenv("TRUST_PROXY").equals("true", ignoreCase = true)
+    embeddedServer(Netty, port = port, host = "0.0.0.0") { divineHarmony(store, creationCode, trustProxy = trustProxy) }.start(wait = true)
 }
 
 private fun clean(value: String, max: Int, what: String): String {
@@ -34,26 +36,38 @@ private fun clean(value: String, max: Int, what: String): String {
     return v
 }
 
-fun Application.divineHarmony(store: Store, creationCode: String? = null, signUpsPerMinute: Int = 20) {
+fun Application.divineHarmony(store: Store, creationCode: String? = null, signUpsPerMinute: Int = 20,
+                              groupsPerHour: Int = 10, trustProxy: Boolean = false) {
     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; encodeDefaults = true }) }
     install(CallLogging)
     // Sign-ups and invite codes are rate-limited per address, which also makes guessing codes impractical.
+    // Behind a reverse proxy every request comes from the proxy, so the client's address is read from the header it adds.
+    fun ApplicationCall.client() = Policy.clientAddress(request.origin.remoteHost, request.headers["X-Forwarded-For"], trustProxy)
     install(RateLimit) {
         register(RateLimitName("auth")) {
             rateLimiter(limit = signUpsPerMinute, refillPeriod = 60.seconds)
-            requestKey { call -> call.request.origin.remoteHost }
+            requestKey { call -> call.client() }
+        }
+        // Without a creation code anyone signed in may start a group; this keeps one address from filling the server.
+        register(RateLimitName("groups")) {
+            rateLimiter(limit = groupsPerHour, refillPeriod = 3600.seconds)
+            requestKey { call -> call.client() }
         }
     }
     intercept(ApplicationCallPipeline.Plugins) {
-        val length = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-        if (length != null && length > Policy.MAX_REQUEST_BYTES) {
-            call.respond(HttpStatusCode.PayloadTooLarge, ApiError("This request is too large."))
+        val refused = Policy.refuseBody(call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull(), call.request.headers[HttpHeaders.TransferEncoding])
+        if (refused != null) {
+            call.respond(HttpStatusCode.fromValue(refused),
+                ApiError(if (refused == 413) "This request is too large." else "The request was not understood."))
             finish()
         }
     }
     install(StatusPages) {
         exception<ApiException> { call, e -> call.respond(HttpStatusCode.fromValue(e.status), ApiError(e.message ?: "Request failed.")) }
         exception<io.ktor.server.plugins.BadRequestException> { call, _ -> call.respond(HttpStatusCode.BadRequest, ApiError("The request was not understood.")) }
+        status(HttpStatusCode.TooManyRequests) { call, status ->
+            call.respond(status, ApiError("Too many requests from this network. Try again later."))
+        }
         exception<Throwable> { call, e ->
             call.application.environment.log.error("Unhandled error", e)
             call.respond(HttpStatusCode.InternalServerError, ApiError("The server could not complete this request."))
@@ -90,12 +104,14 @@ fun Application.divineHarmony(store: Store, creationCode: String? = null, signUp
                 store.rename(me.id, name); call.respond(me.copy(name = name))
             }
             get("/groups") { call.respond(store.groupsOf(call.account().id)) }
-            post("/groups") {
-                val me = call.account()
-                val body = call.receive<CreateGroupRequest>()
-                if (creationCode != null && body.code?.trim() != creationCode)
-                    throw ApiException(403, "This server needs a group creation code. Ask the person who runs it.")
-                call.respond(HttpStatusCode.Created, store.createGroup(me.id, clean(body.name, Policy.MAX_NAME, "Church name")))
+            rateLimit(RateLimitName("groups")) {
+                post("/groups") {
+                    val me = call.account()
+                    val body = call.receive<CreateGroupRequest>()
+                    if (creationCode != null && body.code?.trim() != creationCode)
+                        throw ApiException(403, "This server needs a group creation code. Ask the person who runs it.")
+                    call.respond(HttpStatusCode.Created, store.createGroup(me.id, clean(body.name, Policy.MAX_NAME, "Church name")))
+                }
             }
             route("/groups/{group}") {
                 get("/members") {

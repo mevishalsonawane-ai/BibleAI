@@ -20,6 +20,10 @@ import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -75,6 +79,22 @@ fun slideStepForKey(keyCode: Int): Int = when (keyCode) {
     else -> 0
 }
 
+/**
+ * Keys that blank the stage (or bring the lyrics back), as presentation software and clickers use them: B and the
+ * full stop for a black screen, and the clickers' "black screen" button, which most send as one of those.
+ */
+fun blankKey(keyCode: Int): Boolean = keyCode == AndroidKey.KEYCODE_B || keyCode == AndroidKey.KEYCODE_PERIOD
+
+/**
+ * What a key does on the stage: while it is blank, any slide key brings the lyrics back on the same slide
+ * (so a leader who forgot it was blank does not skip a verse). Returns the new blank state and the slide step.
+ */
+fun stageKey(keyCode: Int, blank: Boolean): Pair<Boolean, Int> = when {
+    blankKey(keyCode) -> !blank to 0
+    slideStepForKey(keyCode) != 0 -> if (blank) false to 0 else false to slideStepForKey(keyCode)
+    else -> blank to 0
+}
+
 @Composable
 fun WorshipDisplay(prefs: SharedPreferences, song: WorshipSong, mode: String, close: () -> Unit) =
     WorshipDisplay(prefs, listOf(song), mode, close)
@@ -89,8 +109,14 @@ fun WorshipDisplay(prefs: SharedPreferences, songs: List<WorshipSong>, mode: Str
     val index = saved.coerceIn(0, slides.lastIndex)
     val slide = slides[index]
     val song = songs[slide.song]
+    // A blank (black) stage hides the lyrics between songs or during prayer; the slide stays where it was.
+    var blank by rememberSaveable { mutableStateOf(false) }
     // Reads the saved state when called, so gesture handlers that outlive a recomposition still move from the current slide.
-    fun go(step: Int) { saved = nextSlide(saved.coerceIn(0, slides.lastIndex), step, slides.size) }
+    // While the stage is blank, a tap, swipe or slide key only brings the lyrics back.
+    fun go(step: Int) {
+        if (blank) { blank = false; return }
+        saved = nextSlide(saved.coerceIn(0, slides.lastIndex), step, slides.size)
+    }
     var textSize by remember { mutableIntStateOf(prefs.getInt(PRESENT_SIZE, PRESENT_SIZE_DEFAULT).coerceIn(PRESENT_SIZE_MIN, PRESENT_SIZE_MAX)) }
     fun resize(step: Int) { textSize = presentTextSize(textSize, step); prefs.edit().putInt(PRESENT_SIZE, textSize).apply() }
     val focus = remember { FocusRequester() }
@@ -117,12 +143,28 @@ fun WorshipDisplay(prefs: SharedPreferences, songs: List<WorshipSong>, mode: Str
             .onGloballyPositioned { measureVisible() }
             .focusRequester(focus).focusable()
             .onPreviewKeyEvent { e ->
-                val step = slideStepForKey(e.key.nativeKeyCode)
-                if (step != 0 && e.type == KeyEventType.KeyDown) go(step)
-                step != 0
+                val code = e.key.nativeKeyCode
+                val handled = blankKey(code) || slideStepForKey(code) != 0
+                if (handled && e.type == KeyEventType.KeyDown) {
+                    val (nowBlank, step) = stageKey(code, blank)
+                    blank = nowBlank
+                    if (step != 0) go(step)
+                }
+                handled
+            }
+            // While blank, every touch only brings the lyrics back: the hidden buttons below cannot be pressed by mistake.
+            .pointerInput(blank) {
+                if (blank) awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.forEach { it.consume() }
+                        if (event.type == PointerEventType.Release) blank = false
+                    }
+                }
             },
-            color = LocalHarmony.current.hero, contentColor = LocalHarmony.current.onHero) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
+            color = if (blank) Color.Black else LocalHarmony.current.hero, contentColor = LocalHarmony.current.onHero) {
+            // The same elements stay on the stage when blank (only hidden), as the stage must not change shape between slides.
+            Column(Modifier.fillMaxSize().alpha(if (blank) 0f else 1f).safeDrawingPadding().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(song.title, style = MaterialTheme.typography.titleMedium, fontFamily = contentFont(song.languageTag), modifier = Modifier.weight(1f))
                     val tint = LocalHarmony.current.onHero
@@ -178,6 +220,7 @@ fun WorshipDisplay(prefs: SharedPreferences, songs: List<WorshipSong>, mode: Str
                     val onStage = ButtonDefaults.textButtonColors(contentColor = LocalHarmony.current.onHero,
                         disabledContentColor = LocalHarmony.current.onHero.copy(alpha = 0.45f))
                     TextButton(onClick = close, colors = onStage) { Text(t("Close")) }
+                    TextButton(onClick = { blank = !blank }, colors = onStage) { Text(if (blank) t("Show lyrics") else t("Blank screen")) }
                     Spacer(Modifier.weight(1f))
                     TextButton(enabled = index > 0, onClick = { go(-1) }, colors = onStage) { Text(t("Previous")) }
                     // On the last slide Next stays visible (but off) instead of fading into the indigo stage.
