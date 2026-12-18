@@ -102,7 +102,11 @@ fun Segments(options: List<String>, selected: Int, modifier: Modifier = Modifier
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
         options.forEachIndexed { i, label ->
             SegmentedButton(selected = i == selected, onClick = { choose(i) },
-                shape = SegmentedButtonDefaults.itemShape(i, options.size)) { Text(label, maxLines = 1) }
+                shape = SegmentedButtonDefaults.itemShape(i, options.size)) {
+                // Two lines, so a long Hindi or Marathi label or a large system font is not cut off mid-word.
+                Text(label, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
         }
     }
 }

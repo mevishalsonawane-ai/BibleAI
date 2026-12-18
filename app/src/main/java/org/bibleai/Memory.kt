@@ -84,6 +84,27 @@ fun practiceRound(cards: List<MemoryCard>, installed: Set<String>, only: List<St
 fun practiseMissedLabel(missed: Int): String =
     if (missed == 1) t("Practise the verse I missed") else t("Practise the {0} verses I missed", missed)
 
+/** How each verse went the last time it was practised (true: knew it), by [practiceKey]. Kept on this phone. */
+const val PRACTICE_RESULTS = "memory-practice-v1"
+
+fun decodePracticeResults(json: String?): Map<String, Boolean> =
+    runCatching { JSONObject(json ?: "").let { o -> o.keys().asSequence().associateWith { o.optBoolean(it) } } }.getOrDefault(emptyMap())
+
+fun encodePracticeResults(results: Map<String, Boolean>): String = JSONObject().apply { results.forEach { (k, v) -> put(k, v) } }.toString()
+
+/** [results] with this round's answer for [key], keeping only verses still in [cards] so removed verses do not pile up. */
+fun withPracticeResult(results: Map<String, Boolean>, key: String, knew: Boolean, cards: List<MemoryCard>): Map<String, Boolean> {
+    val kept = cards.map(::practiceKey).toSet()
+    return (results + (key to knew)).filterKeys { it in kept }
+}
+
+/** Shown on a verse in "Your verses" after it has been practised. */
+fun lastPracticeLabel(knew: Boolean?): String? = when (knew) {
+    true -> t("Last practice: knew it")
+    false -> t("Last practice: missed")
+    null -> null
+}
+
 /** "Practice · verse 2 of 5" while practising. */
 fun practiceProgress(index: Int, total: Int): String = t("Practice · verse {0} of {1}", index + 1, total)
 
@@ -116,6 +137,11 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
     var roundMissed by rememberSaveable { mutableStateOf(if (missedLink) cards.firstOrNull()?.let(::practiceKey).orEmpty() else "") }
     val practice = practiceRound(cards, byId.keys, roundOnly.lines().filter { it.isNotBlank() })
     fun startPractice(only: String) { roundOnly = only; roundMissed = ""; practising = 0; practiceKnown = 0 }
+    var lastPractice by remember(dataVersion) { mutableStateOf(decodePracticeResults(prefs.getString(PRACTICE_RESULTS, null))) }
+    fun notePractice(card: MemoryCard, knew: Boolean) {
+        lastPractice = withPracticeResult(lastPractice, practiceKey(card), knew, cards)
+        prefs.edit().putString(PRACTICE_RESULTS, encodePracticeResults(lastPractice)).apply()
+    }
 
     if (cards.isEmpty()) {
         EmptyState(t("No memory verses yet"), t("In the Bible, tap a verse and choose Learn by heart. Divine Harmony brings it back for review just before you would forget it."))
@@ -133,8 +159,8 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
         val ed = card?.let { byId[it.edition] }
         if (card != null && ed != null) {
             VerseDrill(card, ed, store, game, { game = it }, show == "letters-type", practice = true, key = "p$at",
-                knew = { practiceKnown++; practising = at + 1 },
-                missed = { roundMissed = (roundMissed.lines().filter { it.isNotBlank() } + practiceKey(card)).joinToString("\n"); practising = at + 1 })
+                knew = { notePractice(card, true); practiceKnown++; practising = at + 1 },
+                missed = { notePractice(card, false); roundMissed = (roundMissed.lines().filter { it.isNotBlank() } + practiceKey(card)).joinToString("\n"); practising = at + 1 })
         } else {
             EmptyState(practiceResult(practiceKnown, practice.size), t("Practice does not change your review schedule."))
             val missed = roundMissed.lines().filter { it.isNotBlank() }.distinct()
@@ -168,7 +194,8 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
         val e = byId[c.edition]
         NavRow("${e?.books?.get(c.ref.substringBefore(" "))?.first ?: c.ref.substringBefore(" ")} ${c.ref.substringAfter(" ")}",
             (if (c.box >= MASTERED_BOX) t("Learned") else t("Step {0} of {1}", c.box, MASTERED_BOX)) + " · " +
-                (if (c.due <= today) t("due today") else if (c.due - today == 1L) t("next tomorrow") else t("next in {0} days", c.due - today)),
+                (if (c.due <= today) t("due today") else if (c.due - today == 1L) t("next tomorrow") else t("next in {0} days", c.due - today)) +
+                (lastPracticeLabel(lastPractice[practiceKey(c)])?.let { "\n" + it } ?: ""),
             titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = contentFont(e?.languageTag)),
             trailing = { TextButton(onClick = {
                 val index = cards.indexOf(c)

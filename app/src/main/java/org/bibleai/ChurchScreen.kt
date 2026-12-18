@@ -263,7 +263,7 @@ private fun ChurchGroupDetail(prefs: SharedPreferences, client: ChurchClient, gr
         Sheet(post.title, { following = null }) {
             items.forEachIndexed { i, item ->
                 Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 6.dp)) {
-                    Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.width(28.dp))
+                    Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.widthIn(min = 28.dp).padding(end = 4.dp))
                     Column(Modifier.weight(1f)) {
                         Text(t(item.title), style = MaterialTheme.typography.titleMedium)
                         if (item.person.isNotBlank()) Text(item.person, color = MaterialTheme.colorScheme.onSurfaceVariant)

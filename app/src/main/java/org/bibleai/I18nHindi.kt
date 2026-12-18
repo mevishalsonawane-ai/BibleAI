@@ -622,4 +622,12 @@ internal val hindi: Map<String, String> = mapOf(
     "Note deleted" to "नोट हटाया गया",
     "Practise the verse I missed" to "जो वचन याद नहीं था, उसका अभ्यास करें",
     "Practise the {0} verses I missed" to "जो {0} वचन याद नहीं थे, उनका अभ्यास करें",
+    "Copy" to "कॉपी करें",
+    "To paste in a message or a document" to "किसी संदेश या दस्तावेज़ में चिपकाने के लिए",
+    "Bible verse" to "बाइबल वचन",
+    "Verse copied" to "वचन कॉपी हो गया",
+    "Last practice: knew it" to "पिछला अभ्यास: याद था",
+    "Last practice: missed" to "पिछला अभ्यास: याद नहीं था",
+    "Save “{0}”" to "“{0}” सहेजें",
+    "Remove “{0}” from saved" to "“{0}” को सहेजे गए से हटाएँ",
 )

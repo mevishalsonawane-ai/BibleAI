@@ -249,9 +249,17 @@ fun OfflineReader(store: ScriptureStore, editions: List<Edition>, initial: Strin
                 if (!added) { appendReading(prefs, ed, selected); added = true }
             }
             NavRow(t("Share as an image"), t("For WhatsApp status and social media")) { panel = "Card" }
+            val shared = verseShareText(selected.text, "${ed.books.getValue(book).first} $chapter:${selected.verse}", ed.title)
+            NavRow(t("Copy"), t("To paste in a message or a document")) {
+                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(t("Bible verse"), shared))
+                // Android 13 and later show their own confirmation when something is copied.
+                if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, t("Verse copied"), android.widget.Toast.LENGTH_SHORT).show()
+                close()
+            }
             NavRow(t("Share as text"), null) {
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, "${selected.text}\n— ${ed.books.getValue(book).first} $chapter:${selected.verse} (${ed.title})"), null))
+                    .putExtra(Intent.EXTRA_TEXT, shared), null))
             }
             val related = companionsFor(selected)
             if (related.isNotEmpty()) {
@@ -339,6 +347,9 @@ fun passageTarget(books: Map<String, Pair<String, Int>>, key: String): Triple<St
 fun verseState(highlighted: Boolean, bookmarked: Boolean, current: Boolean): String =
     listOfNotNull(t("Highlighted").takeIf { highlighted }, t("Bookmarked").takeIf { bookmarked }, t("You are here").takeIf { current })
         .joinToString(", ")
+
+/** A verse as it is copied or shared as text: the verse, then "— John 3:16 (World English Bible)". */
+fun verseShareText(text: String, reference: String, bible: String): String = "${text.trim()}\n— $reference ($bible)"
 
 /** Saving an empty note over a written one deletes it. */
 fun noteDeleted(before: String?, saved: String): Boolean = !before.isNullOrBlank() && saved.isBlank()

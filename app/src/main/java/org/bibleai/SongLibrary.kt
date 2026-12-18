@@ -51,7 +51,7 @@ fun SongsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, lan
                 IconButton(onClick = {
                     favorites = if (saved) favorites - song.id else favorites + song.id
                     prefs.edit().putStringSet("favorite-songs", favorites).apply()
-                }) { Icon(if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (saved) t("Remove from saved") else t("Save song"),
+                }) { Icon(if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, songSaveLabel(song.title, saved),
                     tint = if (saved) LocalHarmony.current.lamp else MaterialTheme.colorScheme.outline) }
             }) { openSong(song.id) }
     }
@@ -113,3 +113,7 @@ fun LyricsScreen(prefs: SharedPreferences, catalog: Map<String, WorshipSong>, id
         }) { Text(t("Delete song")) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(t("Keep song")) } })
 }
+
+/** What TalkBack says for a song's ♥ button: the song's name, so a list of buttons is not all "Save song". */
+fun songSaveLabel(title: String, saved: Boolean): String =
+    if (saved) t("Remove “{0}” from saved", title) else t("Save “{0}”", title)

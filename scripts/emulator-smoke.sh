@@ -168,6 +168,16 @@ shot mr-memory-order memory order
 shot mr-memory-practice memory practice
 shot mr-memory-practice-missed memory practice-missed
 shot mr-memory-letters memory letters
+# Cycle 11: the accessibility pass at twice the system font size (Marathi labels are the longest), then back to normal.
+prefs mr LIGHT "<string name=\"service-draft\">$svc</string>"
+adb shell settings put system font_scale 2.0
+shot mr-large-notes notes; shot mr-large-church church; shot mr-large-prayer prayer; shot mr-large-today today
+adb shell settings put system font_scale 1.0
+# Cycle 11: each verse in "Your verses" shows how it went in the last practice round.
+prefs en LIGHT '<string name="memory-practice-v1">{&quot;engwebp|PHP 4:6&quot;:false,&quot;engwebp|JHN 3:16&quot;:true}</string>'
+shot en-memory-last-practice memory
+adb shell input swipe $((sw / 2)) $((sh * 3 / 4)) $((sw / 2)) $((sh / 4)) 300; sleep 2
+adb exec-out screencap -p > "$out/en-memory-last-practice.png"
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
 prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; shot en-church-groups-dark church
 if church; then

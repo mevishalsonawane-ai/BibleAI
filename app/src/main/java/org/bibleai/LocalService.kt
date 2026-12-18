@@ -133,7 +133,7 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
     draft.forEachIndexed { index, item ->
         var menu by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text((index + 1).toString(), Modifier.width(30.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
+            Text((index + 1).toString(), Modifier.widthIn(min = 30.dp).padding(end = 4.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
             Column(Modifier.weight(1f).then(if (item.target.isEmpty()) Modifier else Modifier.clickable { open(item) })) {
                 Text(t(item.title), style = MaterialTheme.typography.titleMedium,
                     color = if (item.target.isEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
@@ -142,7 +142,7 @@ fun LocalService(prefs: SharedPreferences, catalog: Map<String,WorshipSong>, sto
                 if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, t("Change {0}", item.title)) }
+                IconButton(onClick = { menu = true }) { Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, t("Change {0}", t(item.title))) }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text(t("Rename or assign")) }, onClick = { menu = false; edit(index) })
                     for ((name, step) in listOf(t("Move up") to -1, t("Move down") to 1)) {
