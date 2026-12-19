@@ -3,6 +3,24 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 13 — 19 Dec 2026
+Reviewed: cycle 12's changes (plan start dates and catch-up with its undo, practising the verses missed last time, the tolerant memory and prayer decoders, `withEdits`) and cycle 11's Copy and last practice results, and, next in the rotation, **backup and storage** (`Backup.kt`, `UserLibrary.kt`, the Settings restore flow, how saved lists are read back).
+
+**Review findings (all fixed)**
+1. After **Restore from a copy**, Settings stayed open showing the old daily verse switch, time, “Include my reading plan” and Bible text size, and the daily verse alarm kept its old state and time until the app was next opened from scratch (a copy that turned the verse on sent nothing). Settings now re-reads them after a restore, and restoring sets the alarm to match the copy.
+2. A copy holding a setting of the wrong type (hand-edited or damaged: text where the text size or a bookmark list should be) was restored as it was, and the app then closed at every launch, as Android cannot read a setting back as another type. Each known setting now has its type (`expectedBackupType`), and an entry of another type is left out of the restore; everything the app writes still round-trips (tested).
+3. A damaged service plan (`service-draft` / `service-published` / a template) closed the Church screen every time it opened (the Service plan tab is its default), and adding a song or a reading to the service closed the app too. Unreadable items are now left out (`decodeItems`), and an unreadable list falls back to the starting service.
+4. Before saving over a list that could not be read in full (memory verses, prayers, service plan), the original text is now kept aside under `damaged-<key>`, once, and included in backups, so nothing typed is lost for good (part of the roadmap's storage item).
+Cycle 12 re-read: the start date is only written when the plan is first seen; the undo writes the earlier start and the shell re-reads storage; `withEdits` trims and keeps the id and date. No new problems found. The backup format is unchanged (version 1); old copies restore as before.
+
+**Enhancements**
+- *See what a copy holds before restoring*: choosing a copy now reads and checks it first (a damaged or wrong file is reported straight away, nothing changed), then the confirmation shows when the copy was saved and what it holds: notes, highlights, bookmarks, reading plans started, memory verses, prayers, your songs and service plan items (only those it has), or that it holds settings only. TalkBack reads each row as one line.
+- *Today says the plan is behind*: from two days behind, the reading plan row on Today adds “3 days behind. Open the plan to catch up.”, using the same start date and rule as Plans (`todayPlanBehind`), so a reader who never opens Plans is told.
+
+**Tests added:** `CycleThirteenTest` (`BackupStorageReviewTest`, `RestorePreviewTest`, `TodayBehindTest`, with a small in-memory `SharedPreferences`). Screenshots: Today with the plan behind, English and Marathi (`*-today-behind`); the restore confirmation with a copy's contents, English and Marathi (`*-settings-restore`, `show = restore-preview`).
+
+**Left / skipped:** the app does not yet *say* that a list was damaged and kept aside (roadmap). Personal songs keep their own damaged-entry handling (skipped entries are left in place, as before).
+
 ## Cycle 12 — 19 Dec 2026
 Reviewed: cycle 11's changes (wrapping segment labels, `trailingBelow`, order numbers, named song and service buttons, Copy, last practice results) and cycle 10's reader undo and practice of missed verses, and, back to the start of the rotation, **plans, memory verses and the prayer journal** (`ReadingPlans.kt`, `Memory.kt`, `Prayer.kt`, and where Today reads them).
 

@@ -25,7 +25,7 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Songs: sort and group by first line / language, and a quick A–Z jump for long personal libraries
 - [x] Church news: "Mark all read" and a small dot on the Church tab when there are posts you haven't opened (cycle 5: a count on the tab and "New" labels; opening the screen marks all read)
 - [x] Undo for notes and highlights cleared in the reader, and keep a deleted song's ♥ when it is brought back (cycle 10)
-- [ ] Backup: show what a copy holds (notes, plans, songs, date saved) before restoring it
+- [x] Backup: show what a copy holds (notes, plans, songs, date saved) before restoring it (cycle 13)
 - [ ] Search: a Hindi/Marathi-aware "similar forms" option (प्रेम also finds प्रेमाने, प्रेमळ) without matching unrelated words
 - [ ] Widget: a second, larger widget with today's reading-plan passage and a "Read" button
 - [ ] Notifications: one settings page listing every notification (daily verse, reading plan, church news) with its time and a test button
@@ -48,9 +48,12 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [x] Memory: “Practise the ones I missed last time” straight from “Your verses”, using the saved last-practice results (cycle 12)
 - [ ] Reader: a “reading mode” that hides the top bar and tab bar while scrolling, for more text on small phones
 - [ ] Settings: an in-app text size for the interface (independent of the phone's font size), for older members who keep the phone's default
-- [ ] Today: “3 days behind” on the reading plan row, with the same catch-up button, so a reader who never opens Plans is told
+- [x] Today: “3 days behind” on the reading plan row, so a reader who never opens Plans is told (cycle 13; the catch-up button stays in Plans)
 - [ ] Prayer journal: an “I prayed for all of these” button for the open list, and a weekly count of prayers marked answered
-- [ ] Storage: when a saved list (memory verses, prayers, service plan) cannot be read, keep the damaged text under another key and say so once, instead of only skipping it
+- [ ] Storage: when a saved list cannot be read, say so once (cycle 13 keeps the damaged text aside under `damaged-<key>`; a notice and a way to copy it out are left)
+- [ ] Backup: restore only part of a copy (for example only the notes, or only the songs), merging with what is on the phone
+- [ ] Settings: “Save a copy” reminder: after a month without a saved copy, a quiet line in Settings with the date of the last one
+- [ ] Today: the reading plan row's progress ring read by TalkBack as “Day 4 of 365”
 
 ## Quality
 - [ ] Accessibility pass: TalkBack walkthrough of every screen on a device (cycle 11 fixed switch labels, row buttons and number widths at 200% font, named the song and service buttons; CI now screenshots four screens at 2× font)
