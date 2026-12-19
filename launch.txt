@@ -1,0 +1,7 @@
+Starting: Intent { cmp=org.bibleai/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: org.bibleai/.MainActivity
+TotalTime: 4511
+WaitTime: 4522
+Complete
