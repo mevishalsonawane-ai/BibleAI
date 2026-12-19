@@ -1,105 +1,257 @@
 package org.bibleai
+
+import android.content.Intent
 import android.os.Bundle
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.background
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Church
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import java.time.LocalDate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Alignment
-class MainActivity: ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){ super.onCreate(savedInstanceState); setContent { BibleApp() } }
-}
-val verses=linkedMapOf("Psalm 23:1" to "The LORD is my shepherd; I shall not want.", "Philippians 4:13" to "I can do all things through Christ which strengtheneth me.", "Luke 1:37" to "For with God nothing shall be impossible.")
-val songs=mapOf("Amazing Grace" to "Amazing grace! How sweet the sound\nThat saved a wretch like me!\nI once was lost, but now am found,\nWas blind, but now I see.", "प्रभु येशू (sample)" to "प्रभु येशू तेरा धन्यवाद\n\nPrabhu Yeshu tera dhanyavaad")
-enum class Role { ADMIN, CONTRIBUTOR, MEMBER }
-fun canAddMember(role:Role)=role==Role.ADMIN
-fun canPublish(role:Role)=role!=Role.MEMBER
-@Composable fun BibleApp(){
- val prefs=LocalContext.current.getSharedPreferences("bible_preferences",0)
- var page by rememberSaveable { mutableStateOf("Home") }; var previous by remember { mutableStateOf("Home") }; var query by remember { mutableStateOf("") }; var selected by remember { mutableStateOf("") }; var dark by rememberSaveable { mutableStateOf(prefs.getBoolean("dark",false)) }; var lyricMode by rememberSaveable { mutableStateOf(prefs.getString("lyrics","Both") ?: "Both") }; var published by remember { mutableStateOf(false) }; var role by remember { mutableStateOf(Role.ADMIN) }; var member by remember { mutableStateOf("") }; val members=remember { mutableStateListOf<String>() }; var person by remember { mutableStateOf("") }; var activity by remember { mutableStateOf("") }; val items=remember { mutableStateListOf<Pair<String,String>>() }; val daily=verses.entries.elementAt(Math.floorMod(LocalDate.now().toEpochDay(),verses.size.toLong()).toInt())
- LaunchedEffect(dark,lyricMode){prefs.edit().putBoolean("dark",dark).putString("lyrics",lyricMode).apply()}
- fun open(target:String,key:String=""){previous=page;page=target;selected=key;query=""}
- MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFFE5C78D),onPrimary=Color(0xFF111C2C),background=Color(0xFF111C2C),surface=Color(0xFF111C2C),surfaceVariant=Color(0xFF1E2D40)) else lightColorScheme(primary=Color(0xFF795B2C),background=Color(0xFFF8F5EE),surface=Color(0xFFF8F5EE),surfaceVariant=Color(0xFFEBE5D8))) { Surface(modifier=Modifier.fillMaxSize()){ Column(Modifier.safeDrawingPadding().padding(20.dp).then(if(page=="Bible"||page=="Scripture") Modifier.fillMaxSize() else Modifier.verticalScroll(rememberScrollState())),verticalArrangement=Arrangement.spacedBy(12.dp)){
- Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Bible AI",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary,modifier=Modifier.weight(1f)); TextButton(onClick={dark=!dark}){Text(if(dark) "Light" else "Dark")}}; if(page!="Home") TextButton(onClick={page=previous;previous="Home"}){Text("Back")}; Text(page,style=MaterialTheme.typography.headlineSmall)
- when(page){
- "Home"->{
- Text("Walk in faith.",style=MaterialTheme.typography.headlineMedium,fontFamily=FontFamily.Serif)
- Text("Grow in faith, every day.",style=MaterialTheme.typography.bodyMedium)
- Card(colors=CardDefaults.cardColors(containerColor=if(dark) Color(0xFF263B50) else Color(0xFF263D35),contentColor=Color(0xFFFFF4DE)),shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()){ Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("VERSE OF THE DAY",color=Color(0xFFE5C78D));Text(daily.value,style=MaterialTheme.typography.headlineMedium,fontFamily=FontFamily.Serif);Text(daily.key);OutlinedButton(onClick={open("Scripture",daily.key)},colors=ButtonDefaults.outlinedButtonColors(contentColor=Color(0xFFE5C78D))){Text("Read verse")}} }
- ElevatedCard(onClick={open("Church Service")},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text("CHURCH SERVICE",color=MaterialTheme.colorScheme.primary);Text("Sunday Worship",style=MaterialTheme.typography.titleLarge);Text("View order of service")}}
- Text("Explore",style=MaterialTheme.typography.titleLarge)
- listOf("Bible","Songs","AI Study","Groups","Church Service","Settings").chunked(2).forEach{pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){pair.forEach{label->ElevatedCard(onClick={open(label)},modifier=Modifier.weight(1f)){Column(Modifier.padding(20.dp)){Text(when(label){"Bible"->"✦";"Songs"->"♫";"AI Study"->"✧";else->"·"},style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary);Text(label,style=MaterialTheme.typography.titleMedium)}}}}}
- }
- "Bible","Scripture"->{ BibleReader(if(page=="Scripture") selected else "") }
- "Songs"->{ OutlinedTextField(query,{query=it},label={Text("Search")}); songs.filter{it.key.contains(query,true)||it.value.contains(query,true)}.forEach{(k,_)->TextButton(onClick={open("Lyrics",k)}){Text(k)}} }
- "Lyrics"->{Text(selected);Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Original","Roman","Both").forEach{mode->FilterChip(selected=lyricMode==mode,onClick={lyricMode=mode},label={Text(mode)})}};val raw=songs[selected].orEmpty();Text(if(selected=="Amazing Grace"||lyricMode=="Both") raw else if(lyricMode=="Original") raw.substringBefore("\n\n") else raw.substringAfter("\n\n"),style=MaterialTheme.typography.titleLarge)}
- "Church Service"->{Text("Sunday worship • local demo"); if(published||canPublish(role)){Text("Opening prayer");TextButton(onClick={open("Scripture","Psalm 23:1")}){Text("Reading: Psalm 23:1")};TextButton(onClick={open("Lyrics","Amazing Grace")}){Text("Hymn: Amazing Grace")};items.forEach{Text("${it.first} — ${it.second}")}} else Text("No published service"); if(canPublish(role)){OutlinedTextField(activity,{activity=it},label={Text("Activity")});OutlinedTextField(person,{person=it},label={Text("Assigned person")});Button(onClick={items.add(activity to person);activity="";person="";published=false},enabled=activity.isNotBlank()){Text("Add activity")};Button(onClick={published=true}){Text("Publish locally")}};Text(if(published) "Published (device only)" else "Draft")}
- "Groups"->{Text("Private group prototype • local only");Text("Preview role: $role");Role.entries.forEach{TextButton(onClick={role=it}){Text(it.name)}};members.forEach{Text(it)};if(canAddMember(role)){OutlinedTextField(member,{member=it},label={Text("Member name")});Button(onClick={members.add(member);member=""},enabled=member.isNotBlank()){Text("Add local member")}}}
- "AI Study"->{Text("Optional offline AI engine");Text("No model is bundled or automatically downloaded. Model integration is pending.")}
- "Settings"->{Row{Text("Dark theme");Switch(dark,{dark=it})};Text("Planned languages: English, Marathi, Hindi, Tamil, Telugu, Malayalam, Gujarati, Kannada")}
- }
- } } }
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    private var launch by mutableStateOf(Launch())
+    private var launches by mutableIntStateOf(0)
+    // Outlives the launch key below, so following a link does not open a second set of Bible database handles.
+    private val store by lazy { ScriptureStore(applicationContext) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        launch = Launch.from(intent)
+        launches = savedInstanceState?.getInt("launches") ?: 0 // keeps the saved screens after a rotation
+        // A new launch key starts the screens afresh, so saved navigation does not override the linked screen.
+        setContent { key(launches) { DivineHarmonyApp(launch, store) } }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("launches", launches)
+    }
+
+    /**
+     * A notification or widget tap while the app is open (single top): go to what it links to. Recreating the activity
+     * instead would restore the saved screen over the link.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (opensLink(intent.action)) { setIntent(intent); launch = Launch.from(intent); launches++ }
+    }
 }
 
-private val readerVerses = verses + linkedMapOf(
- "Psalm 23:2" to "He maketh me to lie down in green pastures: he leadeth me beside the still waters.",
- "Psalm 23:3" to "He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.",
- "Psalm 23:4" to "Yea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me; thy rod and thy staff they comfort me.",
- "Psalm 23:5" to "Thou preparest a table before me in the presence of mine enemies: thou anointest my head with oil; my cup runneth over.",
- "Psalm 23:6" to "Surely goodness and mercy shall follow me all the days of my life: and I will dwell in the house of the LORD for ever.",
- "Philippians 4:12" to "I know both how to be abased, and I know how to abound: every where and in all things I am instructed both to be full and to be hungry, both to abound and to suffer need.",
- "Philippians 4:14" to "Notwithstanding ye have well done, that ye did communicate with my affliction.",
- "Luke 1:36" to "And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.",
- "Luke 1:38" to "And Mary said, Behold the handmaid of the Lord; be it unto me according to thy word. And the angel departed from her."
+/** Intents that should take the reader to a verse or the church screen even when the app is already open. */
+fun opensLink(action: String?): Boolean = action == DAILY_LINK || action == CHURCH_LINK
+
+/** What the app was opened for: a notification's verse, or (for automated screenshots) a screen. */
+data class Launch(val route: String = Route.TODAY, val reference: String = "", val edition: String = "", val show: String = "") {
+    companion object {
+        fun from(intent: Intent?): Launch = when {
+            intent?.action == DAILY_LINK -> Launch(Route.SCRIPTURE, intent.getStringExtra("reading").orEmpty(), intent.getStringExtra("edition").orEmpty())
+            intent?.action == CHURCH_LINK -> Launch(Route.CHURCH, show = "groups")
+            intent?.getStringExtra("open") in Route.all -> Launch(intent!!.getStringExtra("open")!!, intent.getStringExtra("reading").orEmpty(), show = intent.getStringExtra("show").orEmpty())
+            else -> Launch()
+        }
+    }
+}
+
+object Route {
+    const val TODAY = "today"; const val BIBLE = "bible"; const val SONGS = "songs"; const val STUDY = "study"; const val CHURCH = "church"
+    const val SCRIPTURE = "scripture"; const val LYRICS = "lyrics"; const val PLANS = "plans"; const val SETTINGS = "settings"; const val NOTES = "notes"; const val PRAYER = "prayer"; const val MEMORY = "memory"
+    val tabs = listOf(TODAY, BIBLE, SONGS, STUDY, CHURCH)
+    val all = tabs + listOf(SCRIPTURE, LYRICS, PLANS, SETTINGS, NOTES, PRAYER, MEMORY)
+}
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private val tabs = listOf(
+    Tab(Route.TODAY, "Today", Icons.Outlined.WbSunny),
+    Tab(Route.BIBLE, "Bible", Icons.AutoMirrored.Outlined.MenuBook),
+    Tab(Route.SONGS, "Songs", Icons.Outlined.MusicNote),
+    Tab(Route.STUDY, "Study", Icons.Outlined.AutoAwesome),
+    Tab(Route.CHURCH, "Church", Icons.Outlined.Church),
 )
-private fun bookOf(ref:String)=ref.substringBeforeLast(" ")
-private fun chapterOf(ref:String)=ref.substringAfterLast(" ").substringBefore(":").toInt()
-private fun verseOf(ref:String)=ref.substringAfterLast(":").toInt()
-@Composable private fun ReaderSelector(label:String, options:List<String>, selected:String, onSelect:(String)->Unit){
- var expanded by remember { mutableStateOf(false) }
- Box { OutlinedButton(onClick={expanded=true}){Text("$label: $selected ▾")}; DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){options.forEach{option->DropdownMenuItem(text={Text(option)},onClick={expanded=false;onSelect(option)})}} }
+
+private fun titleOf(route: String) = when (route) {
+    Route.TODAY -> "Divine Harmony"; Route.BIBLE, Route.SCRIPTURE -> "Bible"; Route.SONGS -> "Songs"
+    Route.LYRICS -> "Lyrics"; Route.STUDY -> "Study"; Route.CHURCH -> "Church"; Route.PLANS -> "Reading plans"; Route.NOTES -> "My notes"; Route.PRAYER -> "Prayer journal"; Route.MEMORY -> "Memory verses"
+    else -> "Settings"
 }
-@Composable private fun BibleReader(initial:String){
- val books=readerVerses.keys.map(::bookOf).distinct()
- val start=initial.takeIf{readerVerses.containsKey(it)} ?: "Psalm 23:1"
- var book by rememberSaveable(start){mutableStateOf(bookOf(start))}
- var chapter by rememberSaveable(start){mutableStateOf(chapterOf(start))}
- var verse by rememberSaveable(start){mutableStateOf(verseOf(start))}
- val chapters=readerVerses.keys.filter{bookOf(it)==book}.map(::chapterOf).distinct().sorted()
- val rows=readerVerses.entries.filter{bookOf(it.key)==book&&chapterOf(it.key)==chapter}.sortedBy{verseOf(it.key)}
- val state=rememberLazyListState()
- LaunchedEffect(book,chapter,verse){val index=rows.indexOfFirst{verseOf(it.key)==verse};if(index>=0) state.scrollToItem((index-1).coerceAtLeast(0))}
- Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
- Text("KJV • Sample scripture data",style=MaterialTheme.typography.labelMedium)
- ReaderSelector("Book",books,book){b->book=b;chapter=readerVerses.keys.filter{bookOf(it)==b}.minOf(::chapterOf);verse=readerVerses.keys.filter{bookOf(it)==b&&chapterOf(it)==chapter}.minOf(::verseOf)}
- Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
- ReaderSelector("Chapter",chapters.map{it.toString()},chapter.toString()){n->chapter=n.toInt();verse=readerVerses.keys.filter{bookOf(it)==book&&chapterOf(it)==chapter}.minOf(::verseOf)}
- ReaderSelector("Verse",rows.map{verseOf(it.key).toString()},verse.toString()){verse=it.toInt()}
- }
- Text("$book $chapter:$verse",style=MaterialTheme.typography.titleLarge)
- if(book!="Psalm") Text("Partial chapter preview",style=MaterialTheme.typography.labelSmall)
- LazyColumn(state=state,modifier=Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
- itemsIndexed(rows,key={_,entry->entry.key}){_,entry->
- val active=verseOf(entry.key)==verse
- Row(Modifier.fillMaxWidth().background(if(active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,RoundedCornerShape(12.dp)).padding(12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
- Text(verseOf(entry.key).toString(),color=if(active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary)
- Text(entry.value,modifier=Modifier.weight(1f),fontFamily=FontFamily.Serif,style=MaterialTheme.typography.titleLarge,color=if(active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
- }
- }
- }
- }
+
+@Composable
+fun DivineHarmonyApp(launch: Launch = Launch(), shared: ScriptureStore? = null) {
+    val context = LocalContext.current.applicationContext
+    val prefs = remember { context.getSharedPreferences(PREFS, 0) }
+    var themeMode by rememberSaveable { mutableStateOf(readThemeMode(prefs)) }
+    val store = remember { shared ?: ScriptureStore(context) }
+    val catalog = scriptureResult(store) { store.editions }
+    val editions = catalog?.getOrNull().orEmpty()
+    val languages = editions.distinctBy { it.languageTag }
+    val installedIds = remember(editions) { editions.map { it.id }.toSet() }
+    var language by rememberSaveable { mutableStateOf(prefs.getString(CONTENT_LANGUAGE, null)) }
+    var uiChoice by rememberSaveable { mutableStateOf(prefs.getString(Ui.PREF, "auto") ?: "auto") }
+    val uiLanguage = Ui.resolve(uiChoice, language)
+    Ui.language = uiLanguage
+    var choosingLanguage by rememberSaveable { mutableStateOf(false) }
+    var dataVersion by remember { mutableIntStateOf(0) } // bumps after a restore so screens re-read storage
+    val edition = defaultEdition(editions, language, prefs.getString("edition", null))
+    var songCatalog by remember(dataVersion) { mutableStateOf(readSongLibrary(prefs)) }
+
+    LaunchedEffect(editions) { if (editions.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { store.pruneOutdated() } } }
+    LaunchedEffect(language) { if (language != null) VerseWidget.refresh(context) }
+    // Church news checks stop if the app is force-stopped; set them again when it opens (no-op when already set or off).
+    // The daily verse alarm is lost the same way; setting it again only replaces the same alarm.
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) {
+        runCatching { scheduleChurchCheck(context, restart = false) }
+        runCatching { scheduleReminder(context) }
+    } }
+    // Posts by others that the reader has not opened yet: a count on the Church tab, kept current as checks run.
+    val churchPrefs = remember { context.getSharedPreferences(CHURCH_PREFS, 0) }
+    var churchChanges by remember { mutableIntStateOf(0) }
+    DisposableEffect(churchPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> churchChanges++ }
+        churchPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { churchPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    var churchUnread by remember { mutableIntStateOf(0) }
+    LaunchedEffect(churchChanges, dataVersion) {
+        churchUnread = withContext(Dispatchers.IO) { runCatching { ChurchClient(context).unreadPosts().size }.getOrDefault(0) }
+    }
+
+    var route by rememberSaveable { mutableStateOf(launch.route) }
+    var stack by rememberSaveable { mutableStateOf(if (launch.route == Route.TODAY) listOf<String>() else listOf(Route.TODAY)) }
+    var selected by rememberSaveable { mutableStateOf(launch.reference) }
+    var routeEdition by rememberSaveable { mutableStateOf(launch.edition) }
+
+    fun open(target: String, key: String = "", editionId: String = "") {
+        stack = stack + route; route = target; selected = key; routeEdition = editionId
+    }
+    fun switchTab(target: String) {
+        if (route == target) return
+        stack = if (target == Route.TODAY) emptyList() else listOf(Route.TODAY)
+        route = target; selected = ""; routeEdition = ""
+    }
+    fun back() { route = stack.lastOrNull() ?: Route.TODAY; stack = stack.dropLast(1) }
+    BackHandler(enabled = route != Route.TODAY) { back() }
+
+    val activeTab = when (route) {
+        in Route.tabs -> route
+        Route.SCRIPTURE -> if (stack.lastOrNull() == Route.CHURCH) Route.CHURCH else Route.BIBLE
+        Route.LYRICS -> if (stack.lastOrNull() == Route.CHURCH) Route.CHURCH else Route.SONGS
+        Route.PLANS, Route.NOTES, Route.PRAYER, Route.MEMORY -> Route.TODAY
+        else -> stack.lastOrNull { it in Route.tabs } ?: Route.TODAY
+    }
+
+    // Undo after a delete: a snackbar; pressing Undo puts the item back and re-reads storage everywhere.
+    val snackbars = remember { SnackbarHostState() }
+    val shellScope = rememberCoroutineScope()
+    val offerUndo: (String, () -> Unit) -> Unit = remember {
+        { message, undo ->
+            shellScope.launch {
+                snackbars.currentSnackbarData?.dismiss()
+                val result = snackbars.showSnackbar(message, actionLabel = t("Undo"), duration = SnackbarDuration.Long)
+                if (result == SnackbarResult.ActionPerformed) { undo(); dataVersion++ }
+            }
+        }
+    }
+
+    // Re-create the screens when the interface language changes, so every string is read again.
+    key(uiLanguage) { HarmonyTheme(themeMode) { CompositionLocalProvider(LocalUndo provides offerUndo) {
+        if (languages.isNotEmpty() && (languages.none { it.languageTag == language } || choosingLanguage)) {
+            ContentLanguageDialog(languages, edition?.languageTag ?: "en", onboarding = languages.none { it.languageTag == language },
+                onDismiss = { choosingLanguage = false }) { tag ->
+                prefs.edit().putString(CONTENT_LANGUAGE, tag).apply(); language = tag; choosingLanguage = false
+            }
+        }
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbars) },
+            topBar = {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (route !in Route.tabs) IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) }
+                    else Spacer(Modifier.width(12.dp))
+                    Text(t(titleOf(route)), style = if (route in Route.tabs) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.weight(1f).padding(vertical = 10.dp).semantics { heading() })
+                    if (route in Route.tabs) IconButton(onClick = { open(Route.SETTINGS) }) { Icon(Icons.Outlined.Settings, t("Settings")) }
+                }
+            },
+            bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    tabs.forEach { tab ->
+                        val unread = if (tab.route == Route.CHURCH) churchUnread else 0
+                        NavigationBarItem(selected = tab.route == activeTab, onClick = { switchTab(tab.route) },
+                            icon = {
+                                if (unread > 0) BadgedBox(badge = { Badge(containerColor = Harmony.Rose, contentColor = Harmony.OnIndigo) { Text(unreadBadge(unread)) } }) { Icon(tab.icon, null) }
+                                else Icon(tab.icon, null)
+                            }, label = { Text(t(tab.label)) },
+                            modifier = if (unread > 0) Modifier.semantics { stateDescription = unreadDescription(unread) } else Modifier,
+                            colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.onTertiaryContainer))
+                    }
+                }
+            },
+        ) { padding ->
+            val body = Modifier.padding(padding).fillMaxSize()
+            if (catalog?.isFailure == true) {
+                Column(body.padding(20.dp)) { EmptyState(t("Scripture could not be opened"), t("Free some storage space on this phone, then reopen Divine Harmony.")) }
+                return@Scaffold
+            }
+            when (route) {
+                Route.BIBLE, Route.SCRIPTURE -> Box(body.padding(horizontal = 16.dp)) {
+                    if (editions.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else OfflineReader(store, editions, if (route == Route.SCRIPTURE) selected else "",
+                        routeEdition.ifBlank { edition?.id.orEmpty() }, dataVersion, launch.show)
+                }
+                else -> Column(body.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+                    when (route) {
+                        Route.TODAY -> TodayScreen(prefs, store, edition, installedIds, dataVersion, launch.show,
+                            openReference = { ref, ed -> open(Route.SCRIPTURE, ref, ed) },
+                            openRoute = { r -> if (r in Route.tabs) switchTab(r) else open(r) })
+                        Route.SONGS -> SongsScreen(prefs, songCatalog, languages, edition?.languageTag ?: "en",
+                            onCatalogChanged = { songCatalog = readSongLibrary(prefs) }) { id -> open(Route.LYRICS, id) }
+                        Route.LYRICS -> LyricsScreen(prefs, songCatalog, selected, languages,
+                            onCatalogChanged = { songCatalog = readSongLibrary(prefs) }, onDeleted = ::back, show = launch.show)
+                        Route.STUDY -> if (edition != null) StudyScreen(store, edition, editions) { p, ed -> open(Route.SCRIPTURE, p.key, ed.id) }
+                        Route.CHURCH -> ChurchScreen(prefs, songCatalog, store, edition, editions, launch.show) { target, key, ed -> open(target, key, ed) }
+                        Route.PRAYER -> PrayerJournal(prefs, dataVersion)
+                        Route.MEMORY -> MemoryVerses(prefs, store, editions, dataVersion, launch.show)
+                        Route.NOTES -> NotesScreen(prefs, editions, dataVersion) { ref, ed -> open(Route.SCRIPTURE, ref, ed) }
+                        Route.PLANS -> if (edition != null) ReadingPlans(prefs, edition, dataVersion) { ref -> open(Route.SCRIPTURE, ref, edition.id) }
+                        Route.SETTINGS -> SettingsScreen(prefs, edition, languages, themeMode, uiChoice, dataVersion, launch.show,
+                            setUiLanguage = { uiChoice = it; prefs.edit().putString(Ui.PREF, it).apply() },
+                            setTheme = { themeMode = it; prefs.edit().putString("theme", it.name).apply() },
+                            chooseLanguage = { choosingLanguage = true },
+                            onRestored = { dataVersion++; language = prefs.getString(CONTENT_LANGUAGE, null); themeMode = readThemeMode(prefs)
+                                uiChoice = prefs.getString(Ui.PREF, "auto") ?: "auto" })
+                    }
+                    if (edition == null && route in listOf(Route.STUDY, Route.PLANS)) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+        }
+    } } }
 }
+
+fun readThemeMode(prefs: android.content.SharedPreferences): ThemeMode =
+    prefs.getString("theme", null)?.let { name -> ThemeMode.entries.find { it.name == name } }
+        ?: if (prefs.contains("dark")) (if (prefs.getBoolean("dark", false)) ThemeMode.DARK else ThemeMode.LIGHT) else ThemeMode.SYSTEM
