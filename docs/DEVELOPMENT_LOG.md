@@ -3,6 +3,22 @@
 Each cycle: **review → fix → enhance → review the diff → CI green → screenshots**. Newest first.
 A cycle records what the review found, what shipped, and anything left for the next cycle.
 
+## Cycle 12 — 19 Dec 2026
+Reviewed: cycle 11's changes (wrapping segment labels, `trailingBelow`, order numbers, named song and service buttons, Copy, last practice results) and cycle 10's reader undo and practice of missed verses, and, back to the start of the rotation, **plans, memory verses and the prayer journal** (`ReadingPlans.kt`, `Memory.kt`, `Prayer.kt`, and where Today reads them).
+
+**Review findings (all fixed)**
+1. Today reads the memory verses and the prayer journal at every launch, and both decoders threw on a list they could not read (a hand-edited or damaged backup restores any text). One bad entry closed the app at launch, every time, until its data was cleared. An unreadable list now reads as empty and an unreadable verse or prayer is left out; a verse's step is kept between 1 and 5 (a larger one also crashed the next review).
+2. In a prayer's sheet, **Mark answered** and **Pray again** saved only the answer note: a title, “for whom” or details changed in the same sheet were silently lost. Both now keep everything typed (`withEdits`), and, like Save, need a title.
+Cycle 11 re-read: the row button under the text, Copy (clipboard via the system service, Android 13's own confirmation), the practice results map (filtered to the verses still kept). No new problems found. Reading plans: ticking, the 10-day window and “Show all” checked and fine.
+
+**Enhancements**
+- *Reading plan catch-up*: each plan now keeps the day it started (`plan-started-<plan>`, written the first time the plan is seen, with progress so far taken as on schedule, so nobody is told they are behind after updating). When two or more days' readings before today are unread, the plan shows “You are 5 days behind this plan.” and **Make day 2 today's reading**, which moves the start so the next unread day is today's; ticked days stay ticked, and the move can be undone.
+- *Practise the verses I missed last time* on the memory screen, next to Practise all verses, from the results saved in cycle 11: a round of only those verses (in installed Bibles, still kept).
+
+**Tests added:** `CycleTwelveTest` (`PlanCatchUpTest`, `MissedLastTimeTest`, `PlansMemoryPrayerReviewTest`). Screenshots: a plan six days behind in English and Marathi (`*-plans-behind`); the memory screenshot with last practice results now also shows the new button.
+
+**Left / skipped:** Today does not yet say a plan is behind (added to the roadmap). A damaged list is skipped rather than kept aside (roadmap).
+
 ## Cycle 11 — 19 Dec 2026
 Reviewed: cycle 10's changes (reader undo, TalkBack verse states, jumping within a chapter, practising the verses missed, a deleted song's ♥) and cycle 9's blank stage and practice round, and, new this cycle, **accessibility** across the app (TalkBack labels, 200% system font, touch targets), with new smoke screenshots at twice the font size in Marathi.
 

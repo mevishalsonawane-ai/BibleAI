@@ -18,7 +18,7 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [x] Verse memory games: fill in the missing word, and put the words in order (cycle 3)
 - [x] Search history and recent searches in the reader (cycle 2)
 - [x] Undo for deletes (prayers, memory verses, personal songs): a snackbar with "Undo" as well as the confirm step (cycle 4)
-- [ ] Reading plan catch-up: when several days behind, offer to shift the plan so today's reading is next. Needs a start date per plan first (plans have none today; record it when a plan is chosen, treat existing progress as on schedule)
+- [x] Reading plan catch-up: when several days behind, offer to shift the plan so today's reading is next (cycle 12; each plan now keeps a start date, existing progress taken as on schedule)
 - [x] Search: match whole words, and an "exact phrase" option (cycle 5; every word in any order is now the default)
 - [x] Memory games: a "type the first letter of each word" mode, and count a mistake-free game towards "I knew it" (cycle 7)
 - [x] Song sets from the service plan: present every song in today's service back to back in one presentation (cycle 6)
@@ -45,9 +45,12 @@ every interface string through `t()` with Hindi and Marathi, CI green before a c
 - [ ] Reader: a “Go to verse” number pad in the passage picker for one-handed use, and remember the last verse reached per chapter
 - [x] Memory: show on each verse in “Your verses” how it went in the last practice round (knew it / missed) (cycle 11)
 - [ ] Church server: remove expired invite codes, and let an admin archive posts older than a year so the posts list stays short
-- [ ] Memory: “Practise the ones I missed last time” straight from “Your verses”, using the saved last-practice results
+- [x] Memory: “Practise the ones I missed last time” straight from “Your verses”, using the saved last-practice results (cycle 12)
 - [ ] Reader: a “reading mode” that hides the top bar and tab bar while scrolling, for more text on small phones
 - [ ] Settings: an in-app text size for the interface (independent of the phone's font size), for older members who keep the phone's default
+- [ ] Today: “3 days behind” on the reading plan row, with the same catch-up button, so a reader who never opens Plans is told
+- [ ] Prayer journal: an “I prayed for all of these” button for the open list, and a weekly count of prayers marked answered
+- [ ] Storage: when a saved list (memory verses, prayers, service plan) cannot be read, keep the damaged text under another key and say so once, instead of only skipping it
 
 ## Quality
 - [ ] Accessibility pass: TalkBack walkthrough of every screen on a device (cycle 11 fixed switch labels, row buttons and number widths at 200% font, named the song and service buttons; CI now screenshots four screens at 2× font)
