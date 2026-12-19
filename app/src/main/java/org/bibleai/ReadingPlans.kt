@@ -35,6 +35,21 @@ val readingPlans = listOf(
 const val ACTIVE_PLAN = "active-reading-plan"
 fun planProgressKey(planId: String) = "plan-completed-$planId"
 
+/** The day (epoch day) a plan's Day 1 was read, or would have been: kept so the plan knows which day is today's. */
+fun planStartKey(planId: String) = "plan-started-$planId"
+
+/** A start that makes the day at index [next] today's reading. Progress made before start dates existed is taken as on schedule. */
+fun caughtUpStart(next: Int, today: Long): Long = today - next
+
+/** How many days' readings before today are still unread: 0 when today's reading (or a later one) is next. */
+fun planDaysBehind(start: Long, next: Int, today: Long): Int = (today - start - next).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+
+/** Catching up is offered from two days behind: one day behind is usually just yesterday's reading done late. */
+fun offerCatchUp(behind: Int): Boolean = behind >= 2
+
+/** "You are 3 days behind": a whole phrase, so Hindi and Marathi can word it their own way. */
+fun behindLabel(behind: Int): String = if (behind == 1) t("You are 1 day behind this plan.") else t("You are {0} days behind this plan.", behind)
+
 /** The plan and the index of the day to read next, or null when the plan is unknown or already finished. */
 fun nextPlanReading(planId: String?, done: Set<String>): Pair<ReadingPlan, Int>? {
     val plan = readingPlans.firstOrNull { it.id == planId } ?: return null
@@ -73,9 +88,34 @@ fun ReadingPlans(prefs: SharedPreferences, edition: Edition, dataVersion: Int = 
     LinearProgressIndicator(progress = { daysDone / plan.days.size.toFloat() }, Modifier.fillMaxWidth().padding(vertical = 12.dp),
         color = LocalHarmony.current.lamp, trackColor = MaterialTheme.colorScheme.surfaceVariant)
     val next = plan.nextDay(done)
+    // Which day is today's: from the plan's start, written the first time the plan is seen (as on schedule).
+    val today = java.time.LocalDate.now().toEpochDay()
+    val startKey = planStartKey(plan.id)
+    var start by remember(startKey, dataVersion) {
+        mutableStateOf(runCatching { if (prefs.contains(startKey)) prefs.getLong(startKey, 0L) else null }.getOrNull())
+    }
+    LaunchedEffect(startKey, start, next) {
+        if (start == null && next != null) caughtUpStart(next, today).let { start = it; prefs.edit().putLong(startKey, it).apply() }
+    }
+    val behind = if (next == null) 0 else start?.let { planDaysBehind(it, next, today) } ?: 0
+    if (next != null && offerCatchUp(behind)) {
+        val offerUndo = LocalUndo.current
+        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(behindLabel(behind), style = MaterialTheme.typography.titleMedium)
+                Text(t("Move the plan on so the next unread day is today's reading. Days you have ticked stay ticked."),
+                    style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = {
+                    val before = start
+                    caughtUpStart(next, today).let { start = it; prefs.edit().putLong(startKey, it).apply() }
+                    offerUndo(t("Plan moved to today")) { before?.let { prefs.edit().putLong(startKey, it).apply() } }
+                }) { Text(t("Make day {0} today's reading", next + 1)) }
+            }
+        }
+    }
     val window = if (showAll || plan.days.size <= 31) plan.days.indices else {
-        val start = ((next ?: plan.days.lastIndex) - 2).coerceAtLeast(0)
-        start until (start + 10).coerceAtMost(plan.days.size)
+        val first = ((next ?: plan.days.lastIndex) - 2).coerceAtLeast(0)
+        first until (first + 10).coerceAtMost(plan.days.size)
     }
     window.forEach { index ->
         val day = plan.days[index]

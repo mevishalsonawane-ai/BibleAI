@@ -55,10 +55,16 @@ fun encodeCards(cards: List<MemoryCard>) = JSONArray().apply {
     cards.forEach { put(JSONObject().put("e", it.edition).put("r", it.ref).put("b", it.box).put("d", it.due).put("n", it.reviews)) }
 }.toString()
 
+/**
+ * The saved verses. Today reads them at every launch, so a damaged list (a hand-edited backup) must not close the app:
+ * an unreadable list reads as empty and an unreadable verse is left out.
+ */
 fun decodeCards(json: String?): List<MemoryCard> {
     if (json.isNullOrBlank()) return emptyList()
-    val a = JSONArray(json)
-    return (0 until a.length()).map { a.getJSONObject(it).let { o -> MemoryCard(o.getString("e"), o.getString("r"), o.getInt("b"), o.getLong("d"), o.optInt("n")) } }
+    val a = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
+    return (0 until a.length()).mapNotNull { i ->
+        runCatching { a.getJSONObject(i).let { o -> MemoryCard(o.getString("e"), o.getString("r"), o.getInt("b").coerceIn(1, MASTERED_BOX), o.getLong("d"), o.optInt("n")) } }.getOrNull()
+    }
 }
 
 fun addMemoryCard(prefs: SharedPreferences, edition: String, ref: String) {
@@ -97,6 +103,13 @@ fun withPracticeResult(results: Map<String, Boolean>, key: String, knew: Boolean
     val kept = cards.map(::practiceKey).toSet()
     return (results + (key to knew)).filterKeys { it in kept }
 }
+
+/** The verses missed the last time they were practised, as practice keys in the order the verses were added. */
+fun missedLastTime(cards: List<MemoryCard>, installed: Set<String>, results: Map<String, Boolean>): List<String> =
+    practiceCards(cards, installed).map(::practiceKey).filter { results[it] == false }
+
+fun practiseMissedLastTimeLabel(missed: Int): String =
+    if (missed == 1) t("Practise the verse I missed last time") else t("Practise the {0} verses I missed last time", missed)
 
 /** Shown on a verse in "Your verses" after it has been practised. */
 fun lastPracticeLabel(knew: Boolean?): String? = when (knew) {
@@ -183,7 +196,13 @@ fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List
                 missed = { save(cards.map { if (it == card) review(it, false, today) else it }) })
         } else EmptyState(t("All reviewed for today"), t("Come back tomorrow. Verses return just before you are likely to forget them."))
         if (practice.isNotEmpty()) {
-            OutlinedButton(onClick = { startPractice("") }, modifier = Modifier.padding(top = 16.dp)) { Text(t("Practise all verses")) }
+            val missedBefore = missedLastTime(cards, byId.keys, lastPractice)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp)) {
+                OutlinedButton(onClick = { startPractice("") }) { Text(t("Practise all verses")) }
+                if (missedBefore.isNotEmpty()) OutlinedButton(onClick = { startPractice(missedBefore.joinToString("\n")) }) {
+                    Text(practiseMissedLastTimeLabel(missedBefore.size))
+                }
+            }
             Text(t("Before a recital: say every verse once. Your review schedule stays as it is."), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }

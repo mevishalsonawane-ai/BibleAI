@@ -630,4 +630,11 @@ internal val marathi: Map<String, String> = mapOf(
     "Last practice: missed" to "मागील सराव: आठवले नाही",
     "Save “{0}”" to "“{0}” जतन करा",
     "Remove “{0}” from saved" to "“{0}” जतन केलेल्यांतून काढा",
+    "You are 1 day behind this plan." to "तुम्ही या योजनेत 1 दिवस मागे आहात.",
+    "You are {0} days behind this plan." to "तुम्ही या योजनेत {0} दिवस मागे आहात.",
+    "Move the plan on so the next unread day is today's reading. Days you have ticked stay ticked." to "योजना पुढे सरकवा, म्हणजे पुढचा न वाचलेला दिवस आजचे वाचन होईल. तुम्ही खूण केलेले दिवस तसेच राहतील.",
+    "Plan moved to today" to "योजना आजपासून सरकवली",
+    "Make day {0} today's reading" to "दिवस {0} आजचे वाचन करा",
+    "Practise the verse I missed last time" to "मागच्या वेळी जे वचन आठवले नाही त्याचा सराव करा",
+    "Practise the {0} verses I missed last time" to "मागच्या वेळी जी {0} वचने आठवली नाहीत त्यांचा सराव करा",
 )

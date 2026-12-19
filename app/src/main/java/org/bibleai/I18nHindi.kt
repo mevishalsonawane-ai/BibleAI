@@ -630,4 +630,11 @@ internal val hindi: Map<String, String> = mapOf(
     "Last practice: missed" to "पिछला अभ्यास: याद नहीं था",
     "Save “{0}”" to "“{0}” सहेजें",
     "Remove “{0}” from saved" to "“{0}” को सहेजे गए से हटाएँ",
+    "You are 1 day behind this plan." to "आप इस योजना में 1 दिन पीछे हैं।",
+    "You are {0} days behind this plan." to "आप इस योजना में {0} दिन पीछे हैं।",
+    "Move the plan on so the next unread day is today's reading. Days you have ticked stay ticked." to "योजना को आगे बढ़ाएँ ताकि अगला न पढ़ा गया दिन आज का पाठ बने। जिन दिनों पर आपने निशान लगाया है, वे वैसे ही रहेंगे।",
+    "Plan moved to today" to "योजना आज पर लाई गई",
+    "Make day {0} today's reading" to "दिन {0} को आज का पाठ बनाएँ",
+    "Practise the verse I missed last time" to "पिछली बार जो वचन याद नहीं था, उसका अभ्यास करें",
+    "Practise the {0} verses I missed last time" to "पिछली बार जो {0} वचन याद नहीं थे, उनका अभ्यास करें",
 )

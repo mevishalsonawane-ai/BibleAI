@@ -178,6 +178,11 @@ prefs en LIGHT '<string name="memory-practice-v1">{&quot;engwebp|PHP 4:6&quot;:f
 shot en-memory-last-practice memory
 adb shell input swipe $((sw / 2)) $((sh * 3 / 4)) $((sw / 2)) $((sh / 4)) 300; sleep 2
 adb exec-out screencap -p > "$out/en-memory-last-practice.png"
+# Cycle 12: a plan started six days ago with one day read offers to catch up; "Your verses" offers the verse missed last time.
+prefs en LIGHT "<long name=\"plan-started-year\" value=\"$((day - 6))\" />"
+shot en-plans-behind plans
+prefs mr LIGHT "<long name=\"plan-started-year\" value=\"$((day - 6))\" />"
+shot mr-plans-behind plans
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
 prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; shot en-church-groups-dark church
 if church; then

@@ -31,20 +31,25 @@ fun encodePrayers(list: List<Prayer>): String = JSONArray().apply {
         .put("prayed", p.prayedCount).put("lastPrayed", p.lastPrayed ?: JSONObject.NULL)) }
 }.toString()
 
+/** The journal. Today reads it at every launch, so an unreadable list reads as empty and an unreadable prayer is left out. */
 fun decodePrayers(json: String?): List<Prayer> {
     if (json.isNullOrBlank()) return emptyList()
-    val a = JSONArray(json)
-    return (0 until a.length()).map { i ->
+    val a = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
+    return (0 until a.length()).mapNotNull { i -> runCatching {
         val o = a.getJSONObject(i)
         Prayer(o.getString("id"), o.getString("title"), o.optString("detail"), o.optString("for"), o.getLong("created"),
             if (o.isNull("answered")) null else o.getLong("answered"), o.optString("answerNote"), o.optInt("prayed"),
             if (o.isNull("lastPrayed")) null else o.getLong("lastPrayed"))
-    }
+    }.getOrNull() }
 }
 
 /** True when [lastPrayed] falls on the same calendar day as [now] in [zone], so the button resets each morning. */
 fun prayedToday(lastPrayed: Long?, now: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean =
     lastPrayed != null && Instant.ofEpochMilli(lastPrayed).atZone(zone).toLocalDate() == Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+
+/** [p] with the sheet's fields as typed (trimmed), so a button other than Save does not drop them. */
+fun withEdits(p: Prayer, title: String, forWhom: String, detail: String, answer: String): Prayer =
+    p.copy(title = title.trim(), forWhom = forWhom.trim(), detail = detail.trim(), answerNote = answer.trim())
 
 /** Open requests first (least recently prayed for at the top), then answered ones, newest first. */
 fun prayerOrder(list: List<Prayer>): List<Prayer> =
@@ -98,11 +103,12 @@ fun PrayerJournal(prefs: SharedPreferences, dataVersion: Int) {
                         .copy(title = title.trim(), forWhom = forWhom.trim(), detail = detail.trim(), answerNote = answer.trim())
                     save(if (existing == null) prayers + updated else prayers.map { if (it.id == id) updated else it }); editing = null
                 }) { Text(t("Save")) }
-                if (existing != null && !existing.isAnswered) OutlinedButton(onClick = {
-                    save(prayers.map { if (it.id == id) it.copy(answered = System.currentTimeMillis(), answerNote = answer.trim()) else it }); editing = null
+                // Marking answered or praying again also keeps what was just typed in the sheet.
+                if (existing != null && !existing.isAnswered) OutlinedButton(enabled = title.isNotBlank(), onClick = {
+                    save(prayers.map { if (it.id == id) withEdits(it, title, forWhom, detail, answer).copy(answered = System.currentTimeMillis()) else it }); editing = null
                 }) { Text(t("Mark answered")) }
-                if (existing?.isAnswered == true) OutlinedButton(onClick = {
-                    save(prayers.map { if (it.id == id) it.copy(answered = null) else it }); editing = null
+                if (existing?.isAnswered == true) OutlinedButton(enabled = title.isNotBlank(), onClick = {
+                    save(prayers.map { if (it.id == id) withEdits(it, title, forWhom, detail, answer).copy(answered = null) else it }); editing = null
                 }) { Text(t("Pray again")) }
             }
             // Deleting asks once more, and can still be undone for a few seconds afterwards.
