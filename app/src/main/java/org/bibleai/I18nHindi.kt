@@ -637,4 +637,13 @@ internal val hindi: Map<String, String> = mapOf(
     "Make day {0} today's reading" to "दिन {0} को आज का पाठ बनाएँ",
     "Practise the verse I missed last time" to "पिछली बार जो वचन याद नहीं था, उसका अभ्यास करें",
     "Practise the {0} verses I missed last time" to "पिछली बार जो {0} वचन याद नहीं थे, उनका अभ्यास करें",
+    "Highlights" to "हाइलाइट",
+    "Reading plans started" to "शुरू की गई पठन योजनाएँ",
+    "Prayers" to "प्रार्थनाएँ",
+    "Your songs" to "आपके गीत",
+    "Service plan items" to "आराधना क्रम के भाग",
+    "Copy saved on {0}" to "प्रति {0} को सहेजी गई",
+    "This copy holds:" to "इस प्रति में है:",
+    "This copy holds settings only: no notes, plans, prayers or songs." to "इस प्रति में केवल सेटिंग्स हैं: कोई नोट्स, योजनाएँ, प्रार्थनाएँ या गीत नहीं।",
+    "{0} days behind. Open the plan to catch up." to "{0} दिन पीछे। बराबरी पर आने के लिए योजना खोलें।",
 )

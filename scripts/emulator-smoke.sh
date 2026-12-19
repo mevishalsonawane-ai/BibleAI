@@ -183,6 +183,13 @@ prefs en LIGHT "<long name=\"plan-started-year\" value=\"$((day - 6))\" />"
 shot en-plans-behind plans
 prefs mr LIGHT "<long name=\"plan-started-year\" value=\"$((day - 6))\" />"
 shot mr-plans-behind plans
+# Cycle 13: Today says the plan is behind; a copy's contents are shown before it is restored.
+shot mr-today-behind today
+prefs en LIGHT "<long name=\"plan-started-year\" value=\"$((day - 6))\" />"
+shot en-today-behind today
+shot en-settings-restore settings restore-preview
+prefs mr LIGHT
+shot mr-settings-restore settings restore-preview
 prefs ta DARK;   shot ta-today-dark today; shot ta-bible-dark bible
 prefs en DARK '<int name="church-tab" value="1" />'; shot en-songs-dark songs; shot en-church-groups-dark church
 if church; then

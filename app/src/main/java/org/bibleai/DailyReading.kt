@@ -109,11 +109,12 @@ class DailyReminderReceiver : BroadcastReceiver() {
 }
 
 @Composable
-fun ReminderSettings() {
+fun ReminderSettings(dataVersion: Int = 0) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, 0) }
-    var enabled by remember { mutableStateOf(prefs.getBoolean("reminders", false)) }
-    var minutes by remember { mutableIntStateOf(prefs.getInt("reminder-time", 480)) }
+    // Keyed on dataVersion, so a restored copy's choices show at once (Settings stays open after a restore).
+    var enabled by remember(dataVersion) { mutableStateOf(prefs.getBoolean("reminders", false)) }
+    var minutes by remember(dataVersion) { mutableIntStateOf(prefs.getInt("reminder-time", 480)) }
     var denied by remember { mutableStateOf(false) }
     fun enable(value: Boolean) {
         enabled = value
@@ -132,7 +133,7 @@ fun ReminderSettings() {
     // Each row toggles as a whole, so TalkBack reads the label with the switch and the target is the full row.
     SwitchRow(t("Send me a verse each day, in my Bible language"), null, enabled, onChange = { toggleDaily(it) })
     if (denied) Text(t("Allow notifications in Android settings to receive reminders."))
-    var withPlan by remember { mutableStateOf(prefs.getBoolean(REMINDER_PLAN, false)) }
+    var withPlan by remember(dataVersion) { mutableStateOf(prefs.getBoolean(REMINDER_PLAN, false)) }
     SwitchRow(t("Include my reading plan"), t("Adds the next day of your reading plan, with a button to open it."), withPlan && enabled, enabled) {
         withPlan = it; prefs.edit().putBoolean(REMINDER_PLAN, it).apply()
     }

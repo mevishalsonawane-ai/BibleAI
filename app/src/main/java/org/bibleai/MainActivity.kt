@@ -238,7 +238,7 @@ fun DivineHarmonyApp(launch: Launch = Launch(), shared: ScriptureStore? = null) 
                         Route.MEMORY -> MemoryVerses(prefs, store, editions, dataVersion, launch.show)
                         Route.NOTES -> NotesScreen(prefs, editions, dataVersion) { ref, ed -> open(Route.SCRIPTURE, ref, ed) }
                         Route.PLANS -> if (edition != null) ReadingPlans(prefs, edition, dataVersion) { ref -> open(Route.SCRIPTURE, ref, edition.id) }
-                        Route.SETTINGS -> SettingsScreen(prefs, edition, languages, themeMode, uiChoice,
+                        Route.SETTINGS -> SettingsScreen(prefs, edition, languages, themeMode, uiChoice, dataVersion, launch.show,
                             setUiLanguage = { uiChoice = it; prefs.edit().putString(Ui.PREF, it).apply() },
                             setTheme = { themeMode = it; prefs.edit().putString("theme", it.name).apply() },
                             chooseLanguage = { choosingLanguage = true },

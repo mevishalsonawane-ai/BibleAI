@@ -60,3 +60,30 @@ fun libraryEntries(all: Map<String, *>): List<LibraryEntry> {
 
 fun notesAsText(entries: List<LibraryEntry>, name: (LibraryEntry) -> String): String =
     entries.filter { it.kind == EntryKind.NOTE }.joinToString("\n\n") { "${name(it)}\n${it.note.trim()}" }
+
+/*
+ * Saved lists (memory verses, prayers, the service plan) that cannot be read in full are kept aside, as they were,
+ * under damaged-<key>, before the app saves over them. The copy is included in backups, so nothing typed is lost for good.
+ */
+fun damagedKey(key: String) = "damaged-$key"
+
+/** Keeps [raw] aside the first time [key] is found damaged; a later damage does not replace that first copy. */
+fun keepDamaged(prefs: SharedPreferences, key: String, raw: String) {
+    val aside = damagedKey(key)
+    if (!prefs.contains(aside)) prefs.edit().putString(aside, raw).apply()
+}
+
+/** True when [json] is not a list, or holds entries that the [decoded] count leaves out. */
+fun listDamaged(json: String?, decoded: Int): Boolean {
+    if (json.isNullOrBlank()) return false
+    val length = runCatching { org.json.JSONArray(json).length() }.getOrNull() ?: return true
+    return length != decoded
+}
+
+/** Reads the list under [key] for a screen that saves it back, keeping a damaged original aside first. */
+fun <T> readKeepingDamaged(prefs: SharedPreferences, key: String, decode: (String?) -> List<T>): List<T> {
+    val raw = runCatching { prefs.getString(key, null) }.getOrNull()
+    val list = decode(raw)
+    if (raw != null && listDamaged(raw, list.size)) keepDamaged(prefs, key, raw)
+    return list
+}

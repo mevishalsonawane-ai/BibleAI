@@ -134,7 +134,7 @@ fun practiceResult(known: Int, total: Int): String = when {
 fun MemoryVerses(prefs: SharedPreferences, store: ScriptureStore, editions: List<Edition>, dataVersion: Int, show: String = "") {
     val today = LocalDate.now().toEpochDay()
     val offerUndo = LocalUndo.current
-    var cards by remember(dataVersion) { mutableStateOf(decodeCards(prefs.getString(MEMORY, null))) }
+    var cards by remember(dataVersion) { mutableStateOf(readKeepingDamaged(prefs, MEMORY, ::decodeCards)) }
     fun save(next: List<MemoryCard>) { cards = next; prefs.edit().putString(MEMORY, encodeCards(next)).apply() }
     val byId = editions.associateBy { it.id }
     // A verse whose Bible is no longer installed must not block the rest of the queue.

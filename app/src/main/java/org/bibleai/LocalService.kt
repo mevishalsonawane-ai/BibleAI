@@ -27,14 +27,26 @@ internal fun encode(items: List<ServiceItem>): String = JSONArray().apply {
         .put("target", item.target).put("key", item.key).put("edition", item.edition))
 }.toString()
 
+/**
+ * A saved service list and whether part of it could not be read. A damaged list (a hand-edited or damaged copy)
+ * must not close the Church screen, so an unreadable item is left out and an unreadable list reads as empty.
+ */
+fun decodeItems(json: String?): Pair<List<ServiceItem>, Boolean> {
+    if (json.isNullOrBlank()) return emptyList<ServiceItem>() to false
+    val array = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList<ServiceItem>() to true
+    val items = (0 until array.length()).mapNotNull { i -> runCatching {
+        val obj = array.getJSONObject(i)
+        ServiceItem(obj.getString("title"), obj.optString("person"), obj.optString("target"), obj.optString("key"), obj.optString("edition"))
+    }.getOrNull() }
+    return items to (items.size != array.length())
+}
+
+/** The saved list under [key], or null when there is none (or none of it could be read). What could not be read is kept aside. */
 internal fun loadItems(prefs: SharedPreferences, key: String): List<ServiceItem>? {
-    val json = prefs.getString(key, null) ?: return null
-    val array = JSONArray(json)
-    return (0 until array.length()).map {
-        val obj = array.getJSONObject(it)
-        ServiceItem(obj.getString("title"), obj.optString("person"), obj.optString("target"),
-            obj.optString("key"), obj.optString("edition"))
-    }
+    val json = runCatching { prefs.getString(key, null) }.getOrNull() ?: return null
+    val (items, damaged) = decodeItems(json)
+    if (damaged) keepDamaged(prefs, key, json)
+    return items.takeUnless { damaged && it.isEmpty() }
 }
 
 fun appendReading(prefs: SharedPreferences, edition: Edition, verse: Passage) {
@@ -48,7 +60,7 @@ fun appendReading(prefs: SharedPreferences, edition: Edition, verse: Passage) {
 fun songInService(items: List<ServiceItem>, id: String) = items.any { it.target == "Lyrics" && it.key == id }
 
 fun songInDraft(prefs: SharedPreferences, id: String): Boolean =
-    songInService(runCatching { loadItems(prefs, "service-draft") }.getOrNull() ?: startingService, id)
+    songInService(loadItems(prefs, "service-draft") ?: startingService, id)
 
 fun addSongToDraft(prefs: SharedPreferences, song: WorshipSong) {
     val title = song.title

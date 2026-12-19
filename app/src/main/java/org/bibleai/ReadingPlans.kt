@@ -50,6 +50,16 @@ fun offerCatchUp(behind: Int): Boolean = behind >= 2
 /** "You are 3 days behind": a whole phrase, so Hindi and Marathi can word it their own way. */
 fun behindLabel(behind: Int): String = if (behind == 1) t("You are 1 day behind this plan.") else t("You are {0} days behind this plan.", behind)
 
+/**
+ * Days behind for Today's plan row, read from the start that Plans saves (0 when none is saved yet), and only
+ * when Plans would offer to catch up, so the two screens never disagree.
+ */
+fun todayPlanBehind(start: Long?, next: Int?, today: Long): Int =
+    if (start == null || next == null) 0 else planDaysBehind(start, next, today).takeIf(::offerCatchUp) ?: 0
+
+/** Today's second line when a plan is behind; only ever shown from two days, so always plural. */
+fun todayBehindLabel(behind: Int): String = t("{0} days behind. Open the plan to catch up.", behind)
+
 /** The plan and the index of the day to read next, or null when the plan is unknown or already finished. */
 fun nextPlanReading(planId: String?, done: Set<String>): Pair<ReadingPlan, Int>? {
     val plan = readingPlans.firstOrNull { it.id == planId } ?: return null

@@ -36,16 +36,40 @@ class BackupException(message: String) : Exception(message)
 /** Backups are a few hundred kilobytes; a much larger file is not a backup (and reading it whole could run out of memory). */
 const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
 
-fun decodeBackup(text: String): Map<String, Any> {
+/** What a saved copy holds: its entries, and when it was saved (null for a copy without a date). */
+class BackupContents(val values: Map<String, Any>, val exportedAt: Long?)
+
+/**
+ * The type each setting is read as. A copy (hand-edited, or damaged) holding another type for one of them
+ * would close the app every time that setting is read, so such an entry is left out of a restore.
+ * Keys not listed here are kept as they are.
+ */
+fun expectedBackupType(key: String): String? = when {
+    key in setOf("reader-size", "reminder-time", "church-tab", "service-step", PRESENT_SIZE, "launches") -> "i"
+    key in setOf("reminders", REMINDER_PLAN, SEARCH_PHRASE, SEARCH_WHOLE, CHURCH_NOTIFY, "dark") -> "b"
+    key.startsWith("plan-started-") -> "l"
+    key in setOf("read-days", "favorite-songs", "praying-posts", "service-templates") ||
+        listOf("marks-", "highlights-", "hlc-", "plan-completed-").any { key.startsWith(it) } -> "ss"
+    key in setOf(MEMORY, PRAYERS, PERSONAL_SONGS, PRACTICE_RESULTS, "service-draft", "service-published", "theme", CONTENT_LANGUAGE,
+        "edition", "second-edition", ACTIVE_PLAN, RECENT_SEARCHES, "lyrics", Ui.PREF) ||
+        listOf("note-", "position-", "recent-", "service-template-", "damaged-").any { key.startsWith(it) } -> "s"
+    else -> null
+}
+
+fun decodeBackup(text: String): Map<String, Any> = readBackup(text).values
+
+fun readBackup(text: String): BackupContents {
     val root = try { JSONObject(text) } catch (e: Exception) { throw BackupException(t("This file is not a Divine Harmony backup.")) }
     if (root.optString("format") != FORMAT) throw BackupException(t("This file is not a Divine Harmony backup."))
     if (root.optInt("version") != 1) throw BackupException(t("This backup was made by a newer version of Divine Harmony. Update the app, then restore."))
     // A damaged or hand-edited copy must give a plain message, not a raw parser error.
     try {
         val prefs = root.getJSONObject("prefs")
-        return prefs.keys().asSequence().associateWith { key ->
+        val values = prefs.keys().asSequence().mapNotNull { key ->
             val entry = prefs.getJSONObject(key)
-            when (entry.getString("t")) {
+            val type = entry.getString("t")
+            if (expectedBackupType(key)?.let { it != type } == true) return@mapNotNull null
+            key to when (type) {
                 "s" -> entry.getString("v")
                 "b" -> entry.getBoolean("v")
                 "i" -> entry.getInt("v")
@@ -54,9 +78,35 @@ fun decodeBackup(text: String): Map<String, Any> {
                 "ss" -> entry.getJSONArray("v").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
                 else -> throw BackupException(t("This backup is damaged and could not be restored."))
             }
-        }
+        }.toMap()
+        return BackupContents(values, root.optLong("exportedAt", 0L).takeIf { it > 0 })
     } catch (e: org.json.JSONException) { throw BackupException(t("This backup is damaged and could not be restored.")) }
 }
+
+/** What a copy holds, counted the way the reader thinks of it; shown before a restore replaces this phone's data. */
+data class BackupSummary(val notes: Int, val highlights: Int, val bookmarks: Int, val plans: Int, val memoryVerses: Int,
+                         val prayers: Int, val songs: Int, val serviceItems: Int) {
+    val isEmpty get() = notes + highlights + bookmarks + plans + memoryVerses + prayers + songs + serviceItems == 0
+}
+
+fun backupSummary(values: Map<String, *>): BackupSummary {
+    val entries = libraryEntries(values)
+    return BackupSummary(
+        notes = entries.count { it.kind == EntryKind.NOTE },
+        highlights = entries.count { it.kind == EntryKind.HIGHLIGHT },
+        bookmarks = entries.count { it.kind == EntryKind.BOOKMARK },
+        plans = values.count { (k, v) -> k.startsWith("plan-completed-") && v is Set<*> && v.isNotEmpty() },
+        memoryVerses = decodeCards(values[MEMORY] as? String).size,
+        prayers = decodePrayers(values[PRAYERS] as? String).size,
+        songs = parsePersonalSongs(values[PERSONAL_SONGS] as? String).size,
+        serviceItems = decodeItems(values["service-draft"] as? String).first.size)
+}
+
+/** The rows of the summary that are not zero, as (label, count), in the order the app's screens come. */
+fun backupSummaryRows(s: BackupSummary): List<Pair<String, Int>> = listOf(
+    t("Notes") to s.notes, t("Highlights") to s.highlights, t("Bookmarks") to s.bookmarks, t("Reading plans started") to s.plans,
+    t("Memory verses") to s.memoryVerses, t("Prayers") to s.prayers, t("Your songs") to s.songs, t("Service plan items") to s.serviceItems,
+).filter { it.second > 0 }
 
 /** Reads at most [limit] bytes; a longer stream is not a backup. */
 fun readBackupText(input: java.io.InputStream, limit: Int = MAX_BACKUP_BYTES): String {
@@ -87,11 +137,16 @@ object Backup {
         return values.size
     }
 
-    /** Replaces local data with the backup. Returns the number of restored entries. */
-    fun restore(context: Context, uri: Uri): Int {
-        val text = context.contentResolver.openInputStream(uri)?.use { readBackupText(it) }
+    /** Reads and checks a saved copy without changing anything, so the reader can see what it holds first. */
+    fun read(context: Context, uri: Uri): BackupContents =
+        context.contentResolver.openInputStream(uri)?.use { readBackup(readBackupText(it)) }
             ?: throw BackupException(t("Could not open the chosen file."))
-        val values = decodeBackup(text)
+
+    /** Replaces local data with the backup. Returns the number of restored entries. */
+    fun restore(context: Context, uri: Uri): Int = replaceWith(context, read(context, uri).values)
+
+    /** Replaces local data with [values] from a copy, in one commit, and sets the daily verse alarm to match. */
+    fun replaceWith(context: Context, values: Map<String, Any>): Int {
         val editor = context.getSharedPreferences(PREFS, 0).edit().clear()
         values.forEach { (key, value) ->
             when (value) {
@@ -104,6 +159,8 @@ object Backup {
             }
         }
         if (!editor.commit()) throw BackupException(t("Could not save the restored data."))
+        // The copy may turn the daily verse on or off, or change its time.
+        runCatching { scheduleReminder(context) }
         return values.size
     }
 }

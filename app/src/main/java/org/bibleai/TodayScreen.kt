@@ -111,7 +111,12 @@ fun TodayScreen(prefs: SharedPreferences, store: ScriptureStore, edition: Editio
     val doneSet = remember(plan.id, dataVersion) { prefs.getStringSet("plan-completed-${plan.id}", emptySet()).orEmpty() }
     val done = plan.daysDone(doneSet)
     val next = plan.nextDay(doneSet)
-    NavRow(t(plan.title), if (next == null) t("Plan complete") else t("Day {0}: {1}", next + 1, edition?.let { dayLabel(plan.days[next], it) } ?: ""),
+    // Behind on the plan: said here too, for readers who never open Plans (the catch-up button is there).
+    val behind = remember(plan.id, dataVersion, next, today) {
+        todayPlanBehind(runCatching { prefs.getLong(planStartKey(plan.id), 0L).takeIf { prefs.contains(planStartKey(plan.id)) } }.getOrNull(), next, today.toEpochDay())
+    }
+    val dayLine = if (next == null) t("Plan complete") else t("Day {0}: {1}", next + 1, edition?.let { dayLabel(plan.days[next], it) } ?: "")
+    NavRow(t(plan.title), if (behind > 0) dayLine + "\n" + todayBehindLabel(behind) else dayLine,
         Icons.Outlined.Checklist, trailing = {
             CircularProgressIndicator(progress = { done / plan.days.size.toFloat() }, Modifier.size(28.dp), strokeWidth = 3.dp,
                 color = extras.lamp, trackColor = MaterialTheme.colorScheme.surfaceVariant)

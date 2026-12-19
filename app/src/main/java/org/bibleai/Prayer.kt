@@ -59,7 +59,7 @@ fun prayerOrder(list: List<Prayer>): List<Prayer> =
 @Composable
 fun PrayerJournal(prefs: SharedPreferences, dataVersion: Int) {
     val offerUndo = LocalUndo.current
-    var prayers by remember(dataVersion) { mutableStateOf(decodePrayers(prefs.getString(PRAYERS, null))) }
+    var prayers by remember(dataVersion) { mutableStateOf(readKeepingDamaged(prefs, PRAYERS, ::decodePrayers)) }
     fun save(next: List<Prayer>) { prayers = next; prefs.edit().putString(PRAYERS, encodePrayers(next)).apply() }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }

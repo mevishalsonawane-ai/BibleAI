@@ -8,7 +8,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -19,12 +22,18 @@ import java.time.LocalDate
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(prefs: SharedPreferences, edition: Edition?, languages: List<Edition>, themeMode: ThemeMode, uiChoice: String,
-                   setUiLanguage: (String) -> Unit,
+                   dataVersion: Int = 0, show: String = "", setUiLanguage: (String) -> Unit,
                    setTheme: (ThemeMode) -> Unit, chooseLanguage: () -> Unit, onRestored: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
-    var confirmRestore by remember { mutableStateOf<android.net.Uri?>(null) }
+    // A chosen copy is read and checked first, and shown, before anything on this phone is replaced.
+    var confirmRestore by remember { mutableStateOf<BackupContents?>(null) }
+    var reading by remember { mutableStateOf(false) }
+    if (show == "restore-preview") LaunchedEffect(Unit) {
+        // For the smoke test's screenshot: what a copy of this phone's data would hold.
+        confirmRestore = withContext(Dispatchers.IO) { BackupContents(readBackup(encodeBackup(prefs.all, System.currentTimeMillis(), "")).values, System.currentTimeMillis()) }
+    }
 
     NavRow(t("Bible and song language"), edition?.language ?: t("Choose a language"), Icons.Outlined.Translate) { chooseLanguage() }
 
@@ -40,7 +49,7 @@ fun SettingsScreen(prefs: SharedPreferences, edition: Edition?, languages: List<
 
     SectionTitle(t("Appearance"))
     Segments(listOf(t("System"), t("Light"), t("Dark")), themeMode.ordinal) { setTheme(ThemeMode.entries[it]) }
-    var size by remember { mutableIntStateOf(prefs.getInt("reader-size", 20)) }
+    var size by remember(dataVersion) { mutableIntStateOf(runCatching { prefs.getInt("reader-size", 20) }.getOrDefault(20).coerceIn(16, 32)) }
     Text(t("Bible text size"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
     Slider(size.toFloat(), { size = kotlin.math.round(it).toInt() }, valueRange = 16f..32f, steps = 15,
         onValueChangeFinished = { prefs.edit().putInt("reader-size", size).apply() })
@@ -48,7 +57,7 @@ fun SettingsScreen(prefs: SharedPreferences, edition: Edition?, languages: List<
         style = readingStyle(edition?.languageTag, size))
 
     SectionTitle(t("Daily verse"))
-    ReminderSettings()
+    ReminderSettings(dataVersion)
 
     SectionTitle(t("Your notes and highlights"))
     Text(t("Bookmarks, highlights, notes, reading plans, your songs and service plans are kept on this phone and included in Android’s backup. Save a copy to move them to another phone yourself."), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -58,19 +67,44 @@ fun SettingsScreen(prefs: SharedPreferences, edition: Edition?, languages: List<
             catch (e: Exception) { backupFailure(e, t("The copy could not be saved.")) }
         }
     }
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> confirmRestore = uri }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            reading = true
+            try { confirmRestore = withContext(Dispatchers.IO) { Backup.read(context, uri) }; message = null }
+            catch (e: Exception) { message = backupFailure(e, t("The copy could not be restored.")) }
+            reading = false
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
         Button(onClick = { exporter.launch("divine-harmony-${LocalDate.now()}.json") }) { Text(t("Save a copy")) }
-        OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "*/*")) }) { Text(t("Restore from a copy")) }
+        OutlinedButton(enabled = !reading, onClick = { importer.launch(arrayOf("application/json", "text/plain", "*/*")) }) { Text(t("Restore from a copy")) }
     }
     message?.let { Text(it, modifier = Modifier.padding(top = 8.dp)) }
-    confirmRestore?.let { uri ->
+    confirmRestore?.let { copy ->
+        val rows = remember(copy) { backupSummaryRows(backupSummary(copy.values)) }
         AlertDialog(onDismissRequest = { confirmRestore = null }, title = { Text(t("Replace what’s on this phone?")) },
-            text = { Text(t("Restoring replaces this phone’s bookmarks, notes, plans, songs and settings with the ones in the copy.")) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                copy.exportedAt?.let { at ->
+                    Text(t("Copy saved on {0}", java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, Ui.locale)
+                        .format(java.util.Date(at))), style = MaterialTheme.typography.titleSmall)
+                }
+                if (rows.isEmpty()) Text(t("This copy holds settings only: no notes, plans, prayers or songs."))
+                else {
+                    Text(t("This copy holds:"))
+                    rows.forEach { (label, count) ->
+                        // Read as one line by TalkBack: "Notes, 12".
+                        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                            Text(label, Modifier.weight(1f)); Text("$count", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
+                Text(t("Restoring replaces this phone’s bookmarks, notes, plans, songs and settings with the ones in the copy."),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+            } },
             confirmButton = { TextButton(onClick = {
                 confirmRestore = null
                 scope.launch {
-                    message = try { val n = withContext(Dispatchers.IO) { Backup.restore(context, uri) }; onRestored(); t("Restored {0} items.", n) }
+                    message = try { val n = withContext(Dispatchers.IO) { Backup.replaceWith(context, copy.values) }; onRestored(); t("Restored {0} items.", n) }
                     catch (e: Exception) { backupFailure(e, t("The copy could not be restored.")) }
                 }
             }) { Text(t("Restore")) } },
